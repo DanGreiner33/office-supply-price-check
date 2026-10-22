@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Supply Price Check</title>
+<style>
+  :root {
+    --bg:#faf9f7; --surface:#fff; --text:#1a1a18; --muted:#6b6a66; --line:#e3e1dc;
+    --accent:#185fa5; --accent-bg:#e6f1fb; --win-bg:#eaf3de; --win-line:#639922; --win-text:#3b6d11;
+    --warn-bg:#faeeda; --warn-text:#854f0b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#1a1a18; --surface:#242421; --text:#f0efe9; --muted:#a3a29c; --line:#35342f;
+      --accent:#85b7eb; --accent-bg:#0c447c; --win-bg:#27500a; --win-line:#97c459; --win-text:#c0dd97;
+      --warn-bg:#633806; --warn-text:#fac775;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:2.25rem 1.25rem 4rem; background:var(--bg); color:var(--text);
+    font:400 16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
+  main { max-width:900px; margin:0 auto; }
+  h1 { font-size:22px; font-weight:500; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 1.5rem; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  input,select,button { font-family:inherit; font-size:15px; color:var(--text);
+    background:var(--surface); border:1px solid var(--line); border-radius:8px; }
+  input,select { padding:10px 12px; }
+  #q { flex:1; min-width:220px; font-size:16px; }
+  input:focus,select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-bg); }
+  button { padding:10px 16px; font-weight:500; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  @media (prefers-color-scheme: dark){ button.primary{ color:#0c1a2a; } }
+  button:disabled { opacity:.45; cursor:default; }
+  .hint { font-size:12px; color:var(--muted); margin:0 0 1rem; }
+  #grab { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px;
+    color:var(--muted); background:var(--surface); border:1px solid var(--line);
+    border-radius:8px; padding:10px 14px; margin-bottom:1.5rem; }
+  #grab strong { color:var(--text); font-weight:500; }
+  a.bm { padding:5px 11px; background:var(--accent-bg); color:var(--accent);
+    border:1px solid var(--accent); border-radius:6px; text-decoration:none;
+    font-size:13px; font-weight:500; cursor:grab; white-space:nowrap; }
+  .gh { flex:1; min-width:200px; }
+  kbd { font:inherit; font-size:11px; padding:1px 5px; border:1px solid var(--line);
+    border-radius:4px; background:var(--bg); }
+  .cap { display:inline-block; margin-left:5px; padding:1px 6px; border-radius:4px;
+    font-size:10px; background:var(--win-bg); color:var(--win-text); }
+  a.plink { font-size:11px; color:var(--accent); text-decoration:none; }
+  a.plink:hover { text-decoration:underline; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:var(--text); color:var(--bg); padding:9px 18px; border-radius:8px;
+    font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.on { opacity:1; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-weight:500; font-size:12px; color:var(--muted); padding:0 8px 8px; white-space:nowrap; }
+  th.n, td.n { text-align:right; }
+  td { padding:7px 8px; border-top:1px solid var(--line); vertical-align:middle; }
+  tr.win td { background:var(--win-bg); }
+  tr.win td:first-child { box-shadow:inset 3px 0 0 var(--win-line); }
+  .rname { font-weight:500; display:block; }
+  .rnote { font-size:11px; color:var(--muted); }
+  td input { width:100%; padding:7px 9px; font-size:14px; }
+  td input.w { width:78px; }
+  .calc { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .big { font-weight:500; }
+  .sr { font-size:11px; color:var(--muted); }
+  a.sl { color:var(--accent); text-decoration:none; font-size:12px; white-space:nowrap; }
+  a.sl:hover { text-decoration:underline; }
+  .flag { display:inline-block; margin-top:3px; padding:2px 7px; border-radius:5px;
+    font-size:11px; background:var(--warn-bg); color:var(--warn-text); }
+  #result { margin-top:1.5rem; padding:1rem 1.25rem; background:var(--surface);
+    border:1px solid var(--line); border-radius:10px; }
+  #result.empty { color:var(--muted); font-size:14px; }
+  #result h2 { font-size:13px; font-weight:500; color:var(--muted); margin:0 0 10px; }
+  .winline { font-size:18px; font-weight:500; margin:0 0 4px; }
+  .rank { margin:10px 0 0; padding:0; list-style:none; font-size:13px; color:var(--muted); }
+  .rank li { padding:3px 0; font-variant-numeric:tabular-nums; }
+  footer { margin-top:2.5rem; padding-top:1.25rem; border-top:1px solid var(--line);
+    font-size:12px; color:var(--muted); }
+  footer p { margin:0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Office supply price check</h1>
+  <p class="sub">Open every retailer at once, paste what you see, and the tool ranks on landed cost.</p>
+
+  <div class="bar">
+    <input type="text" id="q" placeholder="e.g. facial tissue bulk, Cheetos 50 count" autofocus autocomplete="off">
+    <select id="norm" title="How to compare">
+      <option value="unit">Per unit</option>
+      <option value="oz">Per ounce</option>
+      <option value="pack">Per pack</option>
+    </select>
+    <button class="primary" id="all">Open next &rarr;</button>
+    <button id="clear">Clear</button>
+  </div>
+  <p class="hint"><span id="count"></span> Every retailer opens in the <strong>same</strong> tab &mdash; you never have more than one shop tab. Capture the price, come back, open the next.</p>
+
+  <div id="grab">
+    <strong>Grab price</strong> &mdash; drag this to your bookmarks bar:
+    <a class="bm" href="javascript:(function(){var h=location.hostname,m={amazon:'amazon',walmart:'walmart',target:'target',costco:'costco',samsclub:'sams',quill:'quill'},s=null;for(var k in m){if(h.indexOf(k)>-1){s=m[k];break}}if(!s){alert('Not one of the six retailers.');return}var sel={amazon:['#corePriceDisplay_desktop_feature_div .a-offscreen','.a-price .a-offscreen','#priceblock_ourprice'],walmart:['[itemprop=price]','[data-testid=price-wrap] span','[data-seo-id=hero-price]'],target:['[data-test=product-price]','[data-test=product-price-value]'],costco:['[automation-id=productPriceOutput]','.price','.product-price'],sams:['[data-testid=price]','.Price-characteristic','[itemprop=price]'],quill:['[data-qa=price]','.price','.pdp-price']},p=null,a=sel[s]||[];for(var i=0;i<a.length;i++){var e=document.querySelector(a[i]);if(e){var x=((e.textContent||'')+(e.getAttribute('content')||'')).match(/\d{1,4}(?:,\d{3})*\.\d{2}/);if(x){p=x[0];break}}}if(!p){var y=String(window.getSelection()).match(/\d{1,4}(?:,\d{3})*\.\d{2}/);if(y)p=y[0]}if(!p)p=prompt('Price not found automatically. Type it:','');if(!p)return;var o=JSON.stringify({v:1,site:s,price:String(p).replace(/[^0-9.]/g,''),title:document.title.slice(0,90),url:location.href.split('?')[0]});function d(){window.prompt('Copy this, then paste into the price check tab:',o)}if(navigator.clipboard){navigator.clipboard.writeText(o).then(function(){alert('Captured '+s+' $'+p+' — switch to the price check tab and press Ctrl+V')},d)}else{d()}})();">&#128206; Grab price</a>
+    <span class="gh">Then on any retailer page, click it &rarr; switch back here &rarr; press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Retailer</th>
+        <th class="n">Price</th>
+        <th class="n">Qty in pack</th>
+        <th class="n">Oz each</th>
+        <th class="n">Shipping</th>
+        <th class="n">Landed</th>
+        <th class="n">Unit cost</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div id="result" class="empty">Enter at least one price to see a ranking.</div>
+
+  <footer>
+    <p>Automated price reads were tested against all six on 22 Oct 2026. Only Quill returned prices. Amazon returned 503, Walmart and Sam&rsquo;s Club served CAPTCHAs, Target suppressed prices for automation, and Costco is membership-gated. Hence paste-in.</p>
+    <p>Free-shipping thresholds shown are verified for Quill ($25) and Costco ($75, else $3.00 for 2-day). Others are approximate &mdash; confirm at checkout. Costco prices vary by warehouse; Sam&rsquo;s Club adds 10% for non-members.</p>
+  </footer>
+</main>
+
+<script>
+const RETAILERS = [
+  { id:'amazon',  name:'Amazon',     note:'free ship over ~$35',        thr:35, fee:null, url:q=>`https://www.amazon.com/s?k=${q}` },
+  { id:'walmart', name:'Walmart',    note:'free ship over ~$35',        thr:35, fee:null, url:q=>`https://www.walmart.com/search?q=${q}` },
+  { id:'target',  name:'Target',     note:'free ship over ~$35',        thr:35, fee:null, url:q=>`https://www.target.com/s?searchTerm=${q}` },
+  { id:'costco',  name:'Costco',     note:'$3.00 under $75 · 2-day',    thr:75, fee:3.00, url:q=>`https://www.costco.com/CatalogSearch?keyword=${q}` },
+  { id:'sams',    name:"Sam's Club", note:'non-member adds 10%',        thr:null, fee:null, url:q=>`https://www.samsclub.com/s/${q}` },
+  { id:'quill',   name:'Quill',      note:'free ship over $25',         thr:25, fee:null, url:q=>`https://www.quill.com/search?keywords=${q}` },
+];
+
+const $q=document.getElementById('q'), $rows=document.getElementById('rows'),
+      $norm=document.getElementById('norm'), $result=document.getElementById('result'),
+      $all=document.getElementById('all');
+const KEY='osc-v2';
+
+function buildRows(){
+  $rows.innerHTML='';
+  for(const r of RETAILERS){
+    const tr=document.createElement('tr');
+    tr.dataset.id=r.id;
+    tr.innerHTML =
+      `<td><span class="rname">${r.name}<span data-capslot></span></span>`+
+      `<span class="rnote">${r.note}</span><br>`+
+      `<a class="sl" href="#" target="oscshop" rel="noopener" data-link>Search &rarr;</a>`+
+      `<span data-urlslot></span><span data-flagslot></span></td>`+
+      `<td class="n"><input class="w" inputmode="decimal" data-f="price" placeholder="0.00"></td>`+
+      `<td class="n"><input class="w" inputmode="numeric" data-f="qty" placeholder="1"></td>`+
+      `<td class="n"><input class="w" inputmode="decimal" data-f="oz" placeholder="—"></td>`+
+      `<td class="n"><input class="w" inputmode="decimal" data-f="ship" placeholder="0.00"></td>`+
+      `<td class="n calc" data-landed>—</td>`+
+      `<td class="n calc big" data-unit>—</td>`;
+    $rows.appendChild(tr);
+  }
+  $rows.addEventListener('input', e=>{ if(e.target.dataset.f){ compute(); progress(); save(); } });
+}
+
+const num = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g,'')); return isFinite(n)?n:null; };
+const money = n => '$' + n.toFixed(2);
+
+function read(){
+  return [...$rows.querySelectorAll('tr')].map(tr=>{
+    const g = f => num(tr.querySelector(`[data-f="${f}"]`).value);
+    return { tr, id:tr.dataset.id, meta:RETAILERS.find(r=>r.id===tr.dataset.id),
+             price:g('price'), qty:g('qty'), oz:g('oz'), ship:g('ship') };
+  });
+}
+
+function compute(){
+  const mode=$norm.value, rows=read(), scored=[];
+  for(const r of rows){
+    const slot=r.tr.querySelector('[data-flagslot]');
+    slot.innerHTML=''; r.tr.classList.remove('win');
+    const L=r.tr.querySelector('[data-landed]'), U=r.tr.querySelector('[data-unit]');
+    if(r.price===null){ L.textContent='—'; U.textContent='—'; continue; }
+
+    const under = r.meta.thr!==null && r.price < r.meta.thr;
+    const autoFee = (r.ship===null && under && r.meta.fee!==null) ? r.meta.fee : 0;
+    const ship = (r.ship ?? 0) + autoFee;
+    const landed = r.price + ship;
+    L.innerHTML = money(landed) + (autoFee ? `<br><span class="sr">incl. ${money(autoFee)} fee</span>` : '');
+
+    if(under){
+      const short=(r.meta.thr-r.price);
+      slot.innerHTML=`<br><span class="flag">$${short.toFixed(2)} under free ship</span>`;
+      if(r.meta.fee===null && r.ship===null)
+        slot.innerHTML+=`<br><span class="flag">shipping unknown — check</span>`;
+    }
+
+    const qty = r.qty && r.qty>0 ? r.qty : 1;
+    let unit, label;
+    if(mode==='oz'){
+      if(!r.oz){ U.textContent='need oz'; continue; }
+      unit = landed/(qty*r.oz); label='/oz';
+    } else if(mode==='pack'){ unit = landed; label='/pack'; }
+    else { unit = landed/qty; label='/unit'; }
+
+    U.textContent = '$'+unit.toFixed(3).replace(/0$/,'') + label;
+    scored.push({ name:r.meta.name, unit, landed, label, tr:r.tr });
+  }
+  rank(scored);
+}
+
+function rank(s){
+  if(!s.length){ $result.className='empty'; $result.textContent='Enter at least one price to see a ranking.'; return; }
+  s.sort((a,b)=>a.unit-b.unit);
+  s[0].tr.classList.add('win');
+  const w=s[0];
+  const spread = s.length>1 ? ((s[s.length-1].unit-w.unit)/w.unit*100) : 0;
+  $result.className='';
+  $result.innerHTML =
+    `<h2>Best landed cost</h2>`+
+    `<p class="winline">${w.name} — $${w.unit.toFixed(3).replace(/0$/,'')}${w.label}`+
+    `<span class="sr">  ·  ${money(w.landed)} landed</span></p>`+
+    (s.length>1?`<p class="sr">${spread.toFixed(0)}% spread across ${s.length} retailers priced</p>`:'')+
+    `<ul class="rank">`+s.slice(1).map((x,i)=>
+      `<li>${i+2}. ${x.name} — $${x.unit.toFixed(3).replace(/0$/,'')}${x.label}`+
+      `  (+${((x.unit-w.unit)/w.unit*100).toFixed(0)}%)</li>`).join('')+`</ul>`;
+}
+
+function links(){
+  const e=encodeURIComponent($q.value.trim());
+  const on=$q.value.trim().length>0;
+  $all.disabled=!on;
+  [...$rows.querySelectorAll('tr')].forEach(tr=>{
+    const r=RETAILERS.find(x=>x.id===tr.dataset.id);
+    const a=tr.querySelector('[data-link]');
+    a.href = on ? r.url(e) : '#';
+    a.style.opacity = on ? 1 : .4;
+  });
+  progress();
+}
+
+function priced(id){
+  const v=$rows.querySelector(`tr[data-id="${id}"] [data-f="price"]`).value.trim();
+  return v.length>0;
+}
+
+function nextUp(){
+  return RETAILERS.find(r=>!priced(r.id)) || null;
+}
+
+function openNext(){
+  const t=$q.value.trim(); if(!t) return;
+  const r=nextUp();
+  if(!r){ toast('All six priced — nothing left to open'); return; }
+  window.open(r.url(encodeURIComponent(t)), 'oscshop');
+  progress();
+}
+
+function progress(){
+  const done=RETAILERS.filter(r=>priced(r.id)).length;
+  const r=nextUp();
+  $all.textContent = r ? `Open ${r.name} →` : 'All priced';
+  $all.disabled = !$q.value.trim() || !r;
+  document.getElementById('count').textContent =
+    done ? `${done} of ${RETAILERS.length} priced` : '';
+}
+
+const CAP = {};
+
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+  t.textContent=msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'), 2600);
+}
+
+function applyCapture(d){
+  const tr=$rows.querySelector(`tr[data-id="${d.site}"]`);
+  if(!tr){ toast(`Unknown retailer "${d.site}"`); return; }
+  const price=parseFloat(d.price);
+  if(!isFinite(price)){ toast('No usable price in that capture'); return; }
+  const el=tr.querySelector('[data-f="price"]');
+  el.value=price.toFixed(2);
+  CAP[d.site]={ url:d.url||'', title:d.title||'' };
+  drawProvenance();
+  compute(); save();
+  const name=RETAILERS.find(r=>r.id===d.site).name;
+  toast(`${name} — $${price.toFixed(2)} captured`);
+}
+
+function drawProvenance(){
+  for(const r of RETAILERS){
+    const tr=$rows.querySelector(`tr[data-id="${r.id}"]`);
+    const cap=tr.querySelector('[data-capslot]'), urlSlot=tr.querySelector('[data-urlslot]');
+    const c=CAP[r.id];
+    cap.innerHTML = c ? `<span class="cap">captured</span>` : '';
+    urlSlot.innerHTML = c && c.url
+      ? ` &middot; <a class="plink" href="${c.url}" target="oscshop" rel="noopener" title="${(c.title||'').replace(/"/g,'')}">listing &rarr;</a>`
+      : '';
+  }
+}
+
+document.addEventListener('paste', e=>{
+  const txt=(e.clipboardData||window.clipboardData).getData('text');
+  if(!txt || txt.indexOf('"v":1')===-1) return;
+  let d; try{ d=JSON.parse(txt); }catch{ return; }
+  if(!d || d.v!==1 || !d.site) return;
+  e.preventDefault();
+  applyCapture(d);
+});
+
+function save(){
+  const data={ q:$q.value, norm:$norm.value, rows:{}, cap:CAP };
+  read().forEach(r=>{ data.rows[r.id]={price:r.price,qty:r.qty,oz:r.oz,ship:r.ship}; });
+  try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch{}
+}
+
+function load(){
+  let d; try{ d=JSON.parse(localStorage.getItem(KEY)); }catch{}
+  if(!d) return;
+  $q.value=d.q||''; $norm.value=d.norm||'unit';
+  Object.assign(CAP, d.cap||{});
+  for(const [id,v] of Object.entries(d.rows||{})){
+    const tr=$rows.querySelector(`tr[data-id="${id}"]`); if(!tr||!v) continue;
+    for(const f of ['price','qty','oz','ship'])
+      if(v[f]!==null&&v[f]!==undefined) tr.querySelector(`[data-f="${f}"]`).value=v[f];
+  }
+}
+
+buildRows(); load(); links(); drawProvenance(); compute();
+$q.addEventListener('input',()=>{ links(); save(); });
+$q.addEventListener('keydown',e=>{ if(e.key==='Enter') openNext(); });
+$all.addEventListener('click',openNext);
+$norm.addEventListener('change',()=>{ compute(); save(); });
+document.getElementById('clear').addEventListener('click',()=>{
+  $rows.querySelectorAll('input').forEach(i=>i.value='');
+  for(const k of Object.keys(CAP)) delete CAP[k];
+  drawProvenance(); compute(); save();
+});
+</script>
+</body>
+</html>
