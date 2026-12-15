@@ -29,16 +29,15 @@
    - **Quantity:** when the search says "10 ream" and a title states a ream count, a matching
      count ranks higher and a different one lower.
    - The store's best-scoring result is shown; Google's order breaks ties.
-   - A count stated in the title ("10 Reams", "60-Count", "Pack of 12") is offered as a
-     button. Count is only filled when the person clicks it. Titles that
+   - The server still reads a count stated in the title (`count_hint`), but the page no
+     longer shows it (the table has no Count column). Titles that
    don't match are skipped and listed in that store's row, and the store gets its own search
    if it still has nothing. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.
-8. The page fills price, shipping (only when the text is exactly "Free delivery" or
-   "$X delivery", optionally with a date such as "by Fri"; anything with a threshold such as
-   "Free delivery on $35+" stays unknown),
-   the retailer link (only if it's an https URL on that retailer's domain), the Google
-   listing link and the product title. Count and ounces are kept from what the person typed.
+8. The page fills the price, the retailer link (only if it's an https URL on that
+   retailer's domain), the Google listing link and the product title. The server still
+   returns shipping (only exact "Free delivery" or "$X delivery", optionally with a date;
+   anything with a threshold stays unknown), but the page doesn't show it.
 
 ## Fail closed
 
@@ -62,8 +61,7 @@ or `unknown` (blocked, timed out, or an unexpected status).
 
 ## Ranking
 
-Total = price + shipping. If shipping is unknown, the total leaves it out and is flagged
-"+ shipping unknown". Per unit needs a count, and per ounce needs a count and ounces each.
-Rows missing these show "need count" or "need oz" and aren't ranked. The lowest
-per-unit (or per-ounce, or per-pack) price is green. Caveats such as unknown shipping,
-an unconfirmed variant or an unchecked link are listed next to the winner.
+The table has three columns: Retailer, Price and Product link. The lowest price is green.
+Shipping and pack size are not part of the comparison, so the winner always carries the
+caveat "shipping and pack size not included", plus "variant not confirmed" for a looked-up
+price and "link not checked" until Check link says the page loads.
