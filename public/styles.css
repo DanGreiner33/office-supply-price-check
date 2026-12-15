@@ -1,0 +1,72 @@
+:root {
+  --bg:#f6f3fc; --surface:#fff; --text:#1f1b2e; --muted:#6b6580; --line:#e0daf0;
+  --lav:#7c5cc4; --lav-bg:#ece6fa;
+  --go:#1d63d8; --go-hover:#174fb0;
+  --win-bg:#e3f4dc; --win-line:#4d9a2a; --win-text:#2f6b16;
+  --warn-bg:#fbefd9; --warn-text:#80500c;
+  --bad-bg:#fbe3e3; --bad-text:#8f2222;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#17141f; --surface:#211d2c; --text:#efeaf9; --muted:#a59fb8; --line:#342e44;
+    --lav:#b9a3f0; --lav-bg:#3a2e5c;
+    --go:#4c8dff; --go-hover:#6aa0ff;
+    --win-bg:#234a14; --win-line:#8cc860; --win-text:#c6e8ad;
+    --warn-bg:#5a3a08; --warn-text:#f7c97a;
+    --bad-bg:#5a1c1c; --bad-text:#f4b0b0;
+  }
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:2rem 1rem 4rem; background:var(--bg); color:var(--text);
+  font:400 15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
+main { max-width:1180px; margin:0 auto; }
+h1 { font-size:22px; font-weight:600; margin:0 0 4px; color:var(--lav); }
+.sub { color:var(--muted); font-size:14px; margin:0 0 1.25rem; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 6px; }
+input,select,button { font:inherit; color:var(--text); background:var(--surface);
+  border:1px solid var(--line); border-radius:8px; }
+input,select { padding:9px 11px; }
+#q { flex:1; min-width:240px; font-size:16px; }
+input:focus,select:focus { outline:none; border-color:var(--lav); box-shadow:0 0 0 3px var(--lav-bg); }
+button { padding:9px 16px; font-weight:500; cursor:pointer; }
+button:hover { border-color:var(--lav); }
+button.go { background:var(--go); border-color:var(--go); color:#fff; min-width:72px; font-weight:600; }
+button.go:hover { background:var(--go-hover); border-color:var(--go-hover); }
+button:disabled { opacity:.5; cursor:default; }
+button.small { padding:3px 9px; font-size:12px; border-radius:6px; }
+.status { min-height:1.5em; font-size:13px; color:var(--muted); margin:0 0 1rem; }
+.status.warn { color:var(--warn-text); }
+.tablewrap { overflow-x:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { text-align:left; font-weight:500; font-size:12px; color:var(--muted); padding:10px 8px 8px; white-space:nowrap; }
+th.n, td.n { text-align:right; }
+td { padding:8px; border-top:1px solid var(--line); vertical-align:top; }
+tr.win td { background:var(--win-bg); }
+tr.win td:first-child { box-shadow:inset 4px 0 0 var(--win-line); }
+.rname { font-weight:600; display:block; }
+.rnote { font-size:11px; color:var(--muted); display:block; }
+td input { padding:6px 8px; font-size:14px; }
+td input.w { width:80px; text-align:right; }
+td input.link { width:100%; min-width:200px; }
+.calc { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.big { font-weight:600; }
+.sr { font-size:11px; color:var(--muted); display:block; }
+.badges { margin-top:4px; display:flex; gap:4px; flex-wrap:wrap; }
+.badge { display:inline-block; padding:1px 7px; border-radius:5px; font-size:11px;
+  background:var(--lav-bg); color:var(--lav); white-space:nowrap; }
+.badge.warn { background:var(--warn-bg); color:var(--warn-text); }
+.badge.bad { background:var(--bad-bg); color:var(--bad-text); }
+.badge.good { background:var(--win-bg); color:var(--win-text); }
+.ptitle { font-size:12px; color:var(--muted); margin-top:4px; max-width:340px; }
+.links { font-size:12px; margin-top:4px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+a { color:var(--lav); }
+a.searchlink { font-size:17px; font-weight:600; white-space:nowrap; }
+#result { margin-top:1.25rem; padding:1rem 1.25rem; background:var(--surface);
+  border:1px solid var(--line); border-radius:10px; }
+#result.empty { color:var(--muted); font-size:14px; }
+#result h2 { font-size:13px; font-weight:500; color:var(--muted); margin:0 0 8px; }
+.winline { font-size:18px; font-weight:600; margin:0 0 4px; }
+.rank { margin:8px 0 0; padding:0; list-style:none; font-size:13px; color:var(--muted); }
+.rank li { padding:2px 0; font-variant-numeric:tabular-nums; }
+footer { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+footer p { margin:0 0 6px; }
