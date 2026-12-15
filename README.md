@@ -15,6 +15,9 @@ Retailers: Walmart, Target, Costco, Sam's Club, Quill.
 - The table shows only price and product link. Green is the lowest listed price; shipping
   and pack size are not included. Prices are never guessed. Blank means unknown.
 - The Product link column shows only a store search link for the typed item.
+- **Orders:** request an order from the lowest price, approve it (within optional per-order and
+  monthly limits), then mark it ordered and received. The app never buys anything; people
+  place orders on the stores' own sites.
 
 The original manual-entry tool is kept at **`/legacy/`**, unchanged apart from a one-line
 "legacy" note, so data saved in the browser (key `osc-v2`) still loads. The new page saves

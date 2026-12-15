@@ -10,6 +10,9 @@ Routes
   POST /api/check-link   {"url": "..."} -> does a retailer link load?
   GET  /api/member-prices?q=...   saved Costco / Sam's Club member prices for an item
   POST /api/member-prices {"q", "retailer", "price"}  save (or clear, price null) one
+  GET  /api/orders        order requests, spending limits and this month's spend
+  POST /api/orders        request an order
+  POST /api/orders/update {"id", "action", "by"}  approve / ordered / received / cancel
 
 Run locally (no login, lookup off unless PRICE_LOOKUP_ENABLED=1):
   python server.py            # http://127.0.0.1:8000
@@ -33,6 +36,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 import lookup as lookup_mod
 import member_prices as mp_mod
+import orders as orders_mod
 import provider_config as cfg
 
 log = logging.getLogger("price_server")
@@ -160,6 +164,7 @@ class App:
     allowed_origin: str | None = None   # e.g. https://example.up.railway.app
     hsts: bool = False
     member_prices: mp_mod.MemberPriceStore | None = None
+    orders: orders_mod.OrderStore | None = None
 
 
 def make_handler(app: App):
@@ -241,6 +246,8 @@ def make_handler(app: App):
             if path == "/api/member-prices":
                 q = parse_qs(urlsplit(self.path).query).get("q", [""])[0]
                 return self._member(lambda store: store.get(q))
+            if path == "/api/orders":
+                return self._orders(lambda store: store.summary())
             if path == "/legacy":
                 return self._redirect("/legacy/")
             if path.startswith("/api/"):
@@ -253,6 +260,14 @@ def make_handler(app: App):
             try:
                 return self._json(200, fn(app.member_prices))
             except mp_mod.MemberPriceError as e:
+                return self._json(e.http_status, {"error": e.code, "message": e.message})
+
+        def _orders(self, fn):
+            if app.orders is None:
+                return self._json(503, {"error": "unavailable", "message": "Orders are unavailable."})
+            try:
+                return self._json(200, fn(app.orders))
+            except orders_mod.OrderError as e:
                 return self._json(e.http_status, {"error": e.code, "message": e.message})
 
         def _redirect(self, to: str):
@@ -313,6 +328,10 @@ def make_handler(app: App):
             if path == "/api/member-prices":
                 return self._member(lambda store: store.set(body.get("q"), body.get("retailer"),
                                                             body.get("price")))
+            if path == "/api/orders":
+                return self._orders(lambda store: store.create(body))
+            if path == "/api/orders/update":
+                return self._orders(lambda store: store.update(body))
             return self._json(404, {"error": "not_found"})
 
     return Handler
@@ -321,6 +340,7 @@ def make_handler(app: App):
 def build_default_app(**overrides) -> App:
     ledger = lookup_mod.CreditLedger(cfg.ledger_path())
     overrides.setdefault("member_prices", mp_mod.MemberPriceStore(mp_mod.default_path()))
+    overrides.setdefault("orders", orders_mod.OrderStore(orders_mod.default_path()))
     return App(lookup=lookup_mod.PriceLookup(ledger=ledger), **overrides)
 
 
