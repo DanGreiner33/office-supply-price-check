@@ -311,10 +311,11 @@ def parse_shipping(text) -> tuple[float | None, str | None]:
         return None, None
     raw = text.strip()[:120]
     low = raw.lower()
-    if re.search(r"\bfree (delivery|shipping)\b", low) and not re.search(
-            r"\b(over|orders?|min(imum)?|with|members?|\+|eligible|by)\b", low):
+    # Free only when the text says nothing else: any amount, "+", threshold or
+    # condition ("on $35+", "over $25", "with membership") means not known.
+    if re.fullmatch(r"free (delivery|shipping)\.?", low):
         return 0.0, raw
-    m = re.search(r"\$\s*(\d{1,4}(?:\.\d{1,2})?)\s*(delivery|shipping)", low)
+    m = re.fullmatch(r"\$\s*(\d{1,4}(?:\.\d{1,2})?)\s*(delivery|shipping)\.?", low)
     if m:
         return round(float(m.group(1)), 2), raw
     return None, raw

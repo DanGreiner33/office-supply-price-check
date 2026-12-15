@@ -74,6 +74,12 @@ class ParsingTests(unittest.TestCase):
         self.assertIsNone(L.parse_shipping("Free delivery over $35")[0])
         self.assertIsNone(L.parse_shipping("Free shipping with membership")[0])
         self.assertIsNone(L.parse_shipping("Delivery by Fri")[0])
+        # seen live on staging, 15 Dec 2026: thresholds are not free shipping
+        self.assertIsNone(L.parse_shipping("Free delivery on $35+")[0])
+        self.assertIsNone(L.parse_shipping("Free delivery on $100+")[0])
+        self.assertIsNone(L.parse_shipping("Free delivery by Thu")[0])
+        self.assertIsNone(L.parse_shipping("$5.99 delivery on orders under $35")[0])
+        self.assertEqual(L.parse_shipping("Free shipping")[0], 0.0)
         self.assertEqual(L.parse_shipping(None), (None, None))
 
     def test_source_labels(self):
