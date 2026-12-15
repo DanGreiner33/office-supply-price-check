@@ -8,7 +8,10 @@ Retailers: Walmart, Target, Costco, Sam's Club, Quill.
 
 - **Walmart, Target, Quill** can be filled by live lookup (Serper Google Shopping) when it is
   turned on. Lookup results are marked "variant not confirmed".
-- **Costco, Sam's Club** are member-price rows, entered by hand. Lookup never fills them.
+- **Costco, Sam's Club** are member-price rows, entered by hand. Lookup never fills them. A typed
+  member price is saved on the server for that item (same words, any case or spacing) and shown
+  to everyone on the shared login, with the date it was entered. After 30 days it is flagged
+  "may be out of date". It can be replaced or removed from the row.
 - The table shows only price and product link. Green is the lowest listed price; shipping
   and pack size are not included. Prices are never guessed. Blank means unknown.
 - The Product link column shows only a store search link for the typed item.

@@ -9,7 +9,7 @@ RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 
 WORKDIR /app
-COPY provider_config.py lookup.py server.py railway_app.py railway_start.py ./
+COPY provider_config.py lookup.py member_prices.py server.py railway_app.py railway_start.py ./
 COPY public ./public
 
 # Starts as root only so it can prepare the mounted volume, then drops to 10001.

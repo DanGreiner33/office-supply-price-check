@@ -67,3 +67,19 @@ links and Check link are no longer shown on the page. The lowest price is green.
 Shipping and pack size are not part of the comparison, so the winner always carries the
 caveat "shipping and pack size not included", plus "variant not confirmed" for a looked-up
 price.
+
+## Member prices (Costco, Sam's Club)
+
+- Typed by a person, never looked up. Saved when the person finishes typing (leaves the box),
+  under the item in the search box. A price typed before the item is named is saved when Go
+  is pressed.
+- `GET /api/member-prices?q=...` returns the saved price, entry time and a `stale` flag for each
+  store. `POST /api/member-prices {"q", "retailer": "costco"|"sams", "price"}` saves one;
+  `price: null` removes it. POSTs need the login and the same-origin check like other POSTs.
+- Items match on the same words, ignoring case and extra spaces ("Copy Paper  10 Ream" =
+  "copy paper 10 ream"). Different wording is a different item.
+- Older than 30 days: still shown and ranked, tagged "may be out of date".
+- Stored in `<volume>/office-price-check/member-prices.json` (at most 2000 items). No volume, or a
+  file that can't be read, makes member prices unavailable; an unreadable file is never
+  overwritten. Typed prices still work on the page; they just aren't shared.
+

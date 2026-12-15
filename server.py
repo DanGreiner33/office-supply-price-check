@@ -8,6 +8,8 @@ Routes
   GET  /api/status       whether live lookup is available, and credit use
   POST /api/lookup       {"q": "..."} -> one row per retailer
   POST /api/check-link   {"url": "..."} -> does a retailer link load?
+  GET  /api/member-prices?q=...   saved Costco / Sam's Club member prices for an item
+  POST /api/member-prices {"q", "retailer", "price"}  save (or clear, price null) one
 
 Run locally (no login, lookup off unless PRICE_LOOKUP_ENABLED=1):
   python server.py            # http://127.0.0.1:8000
@@ -27,9 +29,10 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import lookup as lookup_mod
+import member_prices as mp_mod
 import provider_config as cfg
 
 log = logging.getLogger("price_server")
@@ -156,6 +159,7 @@ class App:
     auth: BasicAuth | None = None
     allowed_origin: str | None = None   # e.g. https://example.up.railway.app
     hsts: bool = False
+    member_prices: mp_mod.MemberPriceStore | None = None
 
 
 def make_handler(app: App):
@@ -234,11 +238,22 @@ def make_handler(app: App):
                 return
             if path == "/api/status":
                 return self._json(200, app.lookup.status())
+            if path == "/api/member-prices":
+                q = parse_qs(urlsplit(self.path).query).get("q", [""])[0]
+                return self._member(lambda store: store.get(q))
             if path == "/legacy":
                 return self._redirect("/legacy/")
             if path.startswith("/api/"):
                 return self._json(404, {"error": "not_found"})
             self._static(path)
+
+        def _member(self, fn):
+            if app.member_prices is None:
+                return self._json(503, {"error": "unavailable", "message": "Member prices are unavailable."})
+            try:
+                return self._json(200, fn(app.member_prices))
+            except mp_mod.MemberPriceError as e:
+                return self._json(e.http_status, {"error": e.code, "message": e.message})
 
         def _redirect(self, to: str):
             self._headers(308, "text/plain", 0, extra={"Location": to})
@@ -295,6 +310,9 @@ def make_handler(app: App):
                     return self._json(500, {"error": "internal", "message": "Lookup failed."})
             if path == "/api/check-link":
                 return self._json(200, app.link_checker.check(body.get("url")))
+            if path == "/api/member-prices":
+                return self._member(lambda store: store.set(body.get("q"), body.get("retailer"),
+                                                            body.get("price")))
             return self._json(404, {"error": "not_found"})
 
     return Handler
@@ -302,6 +320,7 @@ def make_handler(app: App):
 
 def build_default_app(**overrides) -> App:
     ledger = lookup_mod.CreditLedger(cfg.ledger_path())
+    overrides.setdefault("member_prices", mp_mod.MemberPriceStore(mp_mod.default_path()))
     return App(lookup=lookup_mod.PriceLookup(ledger=ledger), **overrides)
 
 

@@ -29,7 +29,9 @@
   const state = {};
   function blankRow() {
     return { price: null, link: '', source: 'manual', title: null, google: null,
-             linkCheck: null, edited: false, notes: [] };
+             linkCheck: null, edited: false, notes: [],
+             // member rows only: the shared saved price shown, and unsaved edits
+             saved: null, dirty: false, saveError: null };
   }
   RETAILERS.forEach(r => { state[r.id] = blankRow(); });
   let serverStatus = null;
@@ -55,6 +57,10 @@
     kids.flat().forEach(k => k && e.append(k));
     return e;
   };
+  function fmtDate(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
   function setStatus(msg, warn) {
     $status.textContent = msg || '';
     $status.className = 'status' + (warn ? ' warn' : '');
@@ -87,7 +93,17 @@
       if (f === 'link') { s.link = e.target.value.trim(); s.linkCheck = null; }
       else s[f] = num(e.target.value);
       s.edited = true;
+      if (RETAILERS.find(x => x.id === id).membership) {
+        // back to the saved value means nothing is left to save
+        s.dirty = !(s.saved && s.price === s.saved.price); s.saveError = null;
+      }
       drawMeta(id); compute(); save();
+    });
+    // member prices are saved for everyone when the person finishes typing
+    $rows.addEventListener('change', e => {
+      if (e.target.dataset.f !== 'price') return;
+      const id = e.target.closest('tr').dataset.id;
+      if (RETAILERS.find(x => x.id === id).membership) saveMember(id, state[id].price);
     });
   }
 
@@ -101,8 +117,20 @@
     const tr = $rows.querySelector(`tr[data-id="${id}"]`);
     const badges = tr.querySelector('[data-badges]'); badges.textContent = '';
     const add = (t, cls) => badges.append(el('span', { class: 'badge ' + (cls || ''), text: t }));
-    if (r.membership) add('member price · manual only', 'warn');
-    if (s.source === 'lookup') {
+    if (r.membership) {
+      if (s.saveError) add(s.saveError, 'bad');
+      if (s.dirty) add(s.saving ? 'saving…' : 'not saved yet', 'warn');
+      else if (s.saved) {
+        const when = fmtDate(s.saved.entered_at);
+        add('member price entered by hand' + (when ? ' on ' + when : ''), s.saved.stale ? 'warn' : '');
+        if (s.saved.stale) add('may be out of date', 'warn');
+        add('saved for everyone');
+        const b = el('button', { type: 'button', class: 'small', text: 'Remove saved price' });
+        b.addEventListener('click', () => { s.price = null; fillInputs(id); saveMember(id, null); });
+        badges.append(b);
+      } else if (s.price !== null) add('entered by hand · not saved', 'warn');
+      else add('member price · manual only', 'warn');
+    } else if (s.source === 'lookup') {
       add(s.edited ? 'looked up, then edited' : 'looked up');
       add('variant not confirmed', 'warn');
     } else if (s.price !== null) add('entered by hand');
@@ -209,12 +237,61 @@
     setStatus(msg, !!(missing.length || data.stopped));
   }
 
+  // ---------- shared member prices (Costco, Sam's Club) ----------
+  function applyMember(data) {
+    if (!data || !data.prices) return;
+    for (const r of RETAILERS) {
+      if (!r.membership) continue;
+      const s = state[r.id], v = data.prices[r.id];
+      if (s.dirty) continue;                       // don't overwrite something being typed
+      if (v && typeof v.price === 'number') {
+        s.price = v.price; s.source = 'manual'; s.edited = false;
+        s.saved = { item: data.item, price: v.price, entered_at: String(v.entered_at || ''), stale: !!v.stale };
+      } else {
+        s.price = null; s.saved = null;
+      }
+      fillInputs(r.id); drawMeta(r.id);
+    }
+    compute(); save();
+  }
+
+  async function loadMember(q) {
+    try {
+      const r = await api('/api/member-prices?q=' + encodeURIComponent(q));
+      if (r.ok) applyMember(r.data);
+    } catch { /* member rows stay as typed */ }
+  }
+
+  async function saveMember(id, price) {
+    const s = state[id], q = $q.value.trim();
+    if (!q) {
+      s.saveError = 'Type the item in the search box first, so the price is saved for it.';
+      drawMeta(id); return;
+    }
+    s.saving = true; s.saveError = null; drawMeta(id);
+    try {
+      const r = await api('/api/member-prices', { q, retailer: id, price });
+      if (r.ok && r.data) { s.dirty = false; applyMember(r.data); }
+      else s.saveError = (r.data && r.data.message) || 'Couldn\'t save the member price.';
+    } catch {
+      s.saveError = 'Couldn\'t save the member price.';
+    } finally {
+      s.saving = false; drawMeta(id);
+    }
+  }
+
   async function go(e) {
     if (e) e.preventDefault();
     const q = $q.value.trim();
     RETAILERS.forEach(r => drawMeta(r.id));
     save();
     if (!q) { setStatus('Type an item first.', true); return; }
+    await loadMember(q);                            // free: no lookup credits
+    // a member price typed before the item was named is saved for this item now
+    for (const r of RETAILERS) {
+      const st = state[r.id];
+      if (r.membership && st.dirty && !st.saving && st.price !== null) saveMember(r.id, st.price);
+    }
     if (!serverStatus || !serverStatus.lookup_available) {
       setStatus((serverStatus && serverStatus.reason ? serverStatus.reason : 'Live lookup is off.') +
                 ' Use the search links in each row.', true);
@@ -236,7 +313,10 @@
   // ---------- storage ----------
   function save() {
     const out = { v: 3, q: $q.value, rows: {} };
-    for (const r of RETAILERS) out.rows[r.id] = state[r.id];
+    for (const r of RETAILERS) {
+      const { dirty, saving, saveError, ...keep } = state[r.id];   // not worth keeping
+      out.rows[r.id] = keep;
+    }
     try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* storage full or blocked */ }
   }
   function load() {
@@ -254,6 +334,10 @@
       s.edited = !!v.edited;
       s.notes = Array.isArray(v.notes) ? v.notes.filter(n => typeof n === 'string').slice(0, 3) : [];
       s.linkCheck = v.linkCheck && typeof v.linkCheck.result === 'string' ? v.linkCheck : null;
+      // member prices come from the server; a saved copy here is only shown until it answers
+      if (r.membership && v.saved && typeof v.saved.entered_at === 'string')
+        s.saved = { item: String(v.saved.item || ''), price: num(v.saved.price), entered_at: v.saved.entered_at,
+                    stale: !!v.saved.stale };
     }
   }
 
@@ -269,4 +353,5 @@
   });
   $q.focus();
   loadStatus();
+  if ($q.value.trim()) loadMember($q.value.trim());
 })();
