@@ -1,6 +1,7 @@
 # Railway readiness
 
-Status: **production runs the new app with live lookup on. Staging is live with lookup off.**
+Status: **production runs the new app with live lookup and shared member prices. Staging is
+live with lookup off.**
 
 - **Production:** Railway project "Office Supply Price Check", deploys `main`, at
   https://office-supply-price-check-production.up.railway.app. The new app went live on
@@ -67,6 +68,18 @@ but staging had already spent part of the shared Serper balance, so production m
 has more credits than Serper does. If Serper runs out first it refuses the search and the
 app pauses lookups (fail closed); the search links still work.
 
+## Shared member prices (15 Dec 2026)
+
+- Built on staging (`7bf7401`): a Costco or Sam's Club price typed into its row is saved in
+  `<volume>/office-price-check/member-prices.json` under the searched item and shown to
+  everyone on the shared login, with the entry date. After 30 days it is tagged "may be out
+  of date". It can be replaced or removed. Lookup still never fills these rows.
+- Checked: 93 offline tests; a two-browser test locally; staging deploy succeeded. Staging
+  lookup was turned on briefly for the user's testing, then off again (22:17 UTC).
+- Production: pull request #3 merged by the user; the deploy of `5e511e2` succeeded (volume
+  ready, UID 10001, lookup on). `/healthz` 200; `/` and `/api/member-prices` 401 without a
+  login. No new Railway resources or variables were needed.
+
 ## Production setup (as built)
 
 | Item | Value |
@@ -104,7 +117,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 
 1. Watch production's credit use in `/api/status` against the real balance on serper.dev.
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
-3. Costco and Sam's Club member prices stay manual. The ordering agent is not started.
+3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
+   wording for the same item) is not built. The ordering agent is not started.
 
 ## Not built (by decision)
 
