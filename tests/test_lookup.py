@@ -143,7 +143,59 @@ class ParsingTests(unittest.TestCase):
                  item("Walmart", "$39.99", title="Pen+Gear Copy Paper, 10 Reams")]
         found = L.pick_offers(items, "copy paper 10 ream", "copy paper 10 ream", {"walmart"}, skipped)
         self.assertEqual(found["walmart"]["price"], 39.99)
-        self.assertEqual(skipped, {"walmart": ["Pen+gear Kraft Cardstock Paper"]})
+        self.assertEqual(skipped, {"walmart": ["Pen+gear Kraft Cardstock Paper (didn't match your search)"]})
+
+    def test_paper_sizes(self):
+        self.assertEqual(L.paper_sizes("Quill Brand 8.5 x 14 Copy Paper"), {"legal"})
+        self.assertEqual(L.paper_sizes('Copy Paper, 8.5" x 11", 10 Reams'), {"letter"})
+        self.assertEqual(L.paper_sizes("Letter Printer Paper White up&up"), {"letter"})
+        self.assertEqual(L.paper_sizes("Multipurpose Paper, Letter/Legal"), {"letter", "legal"})
+        self.assertEqual(L.paper_sizes("Staples 8.5-inch x Copy Paper 20 lbs"), set())
+        self.assertEqual(L.paper_sizes(None), set())
+
+    def test_size_in_search_is_enforced(self):
+        v = L.assess("legal copy paper", "Copy Paper 8.5 x 11, 10 Reams")
+        self.assertFalse(v["keep"])
+        self.assertEqual(v["why"], "different paper size")
+        self.assertTrue(L.assess("legal copy paper", "Copy Paper 8.5 x 14")["keep"])
+        self.assertTrue(L.assess("legal copy paper", "Copy Paper (no size stated)")["keep"])
+
+    def test_letter_preferred_when_no_size_asked(self):
+        items = [item("Quill", "$72.99", title="Quill Brand 8.5 x 14 Copy Paper"),
+                 item("Quill", "$49.99", title="Quill Brand 8.5 x 11 Copy Paper, 10 Reams")]
+        found = L.pick_offers(items, "copy paper 10 ream", "q", {"quill"})
+        self.assertEqual(found["quill"]["price"], 49.99)
+        self.assertEqual(found["quill"]["match_notes"], ["size: letter (8.5 × 11)"])
+
+    def test_legal_still_shown_if_only_option_and_labelled(self):
+        found = L.pick_offers([item("Quill", "$72.99", title="Quill Brand 8.5 x 14 Copy Paper")],
+                              "copy paper 10 ream", "q", {"quill"})
+        self.assertEqual(found["quill"]["match_notes"], ["size: legal (8.5 × 14)"])
+
+    def test_matching_quantity_preferred(self):
+        items = [item("Walmart", "$15.41", title="Staples Copy Paper 20 lbs 500/Ream"),
+                 item("Walmart", "$44.97", title="Pen+Gear Copy Paper, 10 Reams")]
+        found = L.pick_offers(items, "copy paper 10 ream", "q", {"walmart"})
+        self.assertEqual(found["walmart"]["price"], 44.97)
+        items = [item("Target", "$9", title="Copy Paper, 1 Ream"), item("Target", "$40", title="Copy Paper, 5 Reams")]
+        self.assertEqual(L.pick_offers(items, "copy paper 10 ream", "q", {"target"})["target"]["price"], 9.0,
+                         "a different quantity is not a reason to reorder between two mismatches")
+
+    def test_quantities_and_count_hint(self):
+        self.assertEqual(L.quantities("Copy Paper, 10 Reams, 5000 Sheets"), {"ream": 10, "sheet": 5000})
+        self.assertEqual(L.quantities("Staples Copy Paper 500/Ream"), {})
+        self.assertEqual(L.quantities("BIC Pens, 60-Count"), {"count": 60})
+        self.assertEqual(L.quantities("Sharpie Markers, Pack of 12"), {"pack": 12})
+        self.assertEqual(L.quantities("Hefty Bags 13 Gallon, 90ct"), {"count": 90})
+        self.assertEqual(L.count_hint("copy paper 10 ream", "Copy Paper, 10 Reams, 5000 Sheets"),
+                         {"value": 10, "unit": "ream"})
+        self.assertEqual(L.count_hint("pens", "BIC Pens, 60-Count"), {"value": 60, "unit": "count"})
+        self.assertIsNone(L.count_hint("copy paper", "Staples Copy Paper 500/Ream"))
+
+    def test_offer_never_fills_quantity(self):
+        found = L.pick_offers([item("Quill", "$40", title="Copy Paper, 10 Reams")], "copy paper", "q", {"quill"})
+        self.assertIsNone(found["quill"]["quantity"])
+        self.assertEqual(found["quill"]["count_hint"], {"value": 10, "unit": "ream"})
 
     def test_first_ranked_result_wins(self):
         found = L.pick_offers([item("Walmart", "$20"), item("Walmart", "$1")], "q", "q", {"walmart"})

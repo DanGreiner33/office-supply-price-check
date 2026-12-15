@@ -28,7 +28,8 @@
   const state = {};
   function blankRow() {
     return { price: null, qty: null, oz: null, ship: null, link: '', source: 'manual',
-             title: null, google: null, shipText: null, linkCheck: null, edited: false };
+             title: null, google: null, shipText: null, linkCheck: null, edited: false,
+             notes: [], hint: null };
   }
   RETAILERS.forEach(r => { state[r.id] = blankRow(); });
   let serverStatus = null;
@@ -125,6 +126,19 @@
       add('variant not confirmed', 'warn');
     } else if (s.price !== null) add('entered by hand');
     if (s.price !== null && s.ship === null) add('shipping unknown', 'warn');
+    for (const n of (s.notes || [])) add(n, /^size: letter/.test(n) ? '' : 'warn');
+    if (s.hint && s.price !== null) {
+      const plural = { count: 'count', box: 'boxes' };
+      const unit = s.hint.value === 1 ? s.hint.unit : (plural[s.hint.unit] || s.hint.unit + 's');
+      const label = `${s.hint.value} ${unit}`;
+      if (s.qty === s.hint.value) add('count from title: ' + label);
+      else {
+        const b = el('button', { type: 'button', class: 'small', text: `Title says ${label}: use as count`,
+                                 title: 'Fills Count from the product title. Check the listing.' });
+        b.addEventListener('click', () => { s.qty = s.hint.value; fillInputs(id); drawMeta(id); compute(); save(); });
+        badges.append(b);
+      }
+    }
 
     tr.querySelector('[data-title]').textContent = s.title ? s.title : (skippedNote[id] || '');
     tr.querySelector('[data-shiptext]').textContent = s.shipText ? s.shipText : '';
@@ -180,7 +194,7 @@
       if (mode === 'pack') { unit = total; label = '/pack'; }
       else if (mode === 'unit') {
         if (!s.qty) { U.textContent = 'need count'; continue; }
-        unit = total / s.qty; label = '/unit';
+        unit = total / s.qty; label = (s.hint && s.qty === s.hint.value && s.hint.unit !== 'count') ? '/' + s.hint.unit : '/unit';
       } else {
         if (!s.qty || !s.oz) { U.textContent = !s.qty ? 'need count' : 'need oz'; continue; }
         unit = total / (s.qty * s.oz); label = '/oz';
@@ -251,11 +265,15 @@
         // a looked-up price from an earlier search would now be misleading
         if (state[r.id].source === 'lookup') { state[r.id] = blankRow(); fillInputs(r.id); }
         const skippedTitles = Array.isArray(row.skipped_titles) ? row.skipped_titles.filter(t => typeof t === 'string') : [];
-        skippedNote[r.id] = skippedTitles.length ? 'Skipped (didn\'t match your search): ' + skippedTitles.join('; ') : '';
+        skippedNote[r.id] = skippedTitles.length ? 'Skipped: ' + skippedTitles.join('; ') : '';
         continue;
       }
       skippedNote[r.id] = '';
       const s = state[r.id];
+      // count and ounces typed for a different product don't carry over
+      const sameProduct = s.source === 'lookup' && s.title && s.title === row.title;
+      const hint = row.count_hint && Number.isInteger(row.count_hint.value) && row.count_hint.value > 0
+        && typeof row.count_hint.unit === 'string' ? { value: row.count_hint.value, unit: row.count_hint.unit } : null;
       Object.assign(s, blankRow(), {
         price: typeof row.price === 'number' ? row.price : null,
         ship: typeof row.shipping === 'number' ? row.shipping : null,
@@ -264,8 +282,10 @@
         google: row.google_listing_link || null,
         title: row.title || null,
         source: 'lookup',
-        // keep any count/ounces the person already typed; lookup never supplies them
-        qty: s.qty, oz: s.oz,
+        notes: Array.isArray(row.match_notes) ? row.match_notes.filter(n => typeof n === 'string').slice(0, 3) : [],
+        hint,
+        // lookup never fills count or ounces; keep what was typed for this same product
+        qty: sameProduct ? s.qty : null, oz: sameProduct ? s.oz : null,
       });
       found++;
       fillInputs(r.id);
@@ -338,6 +358,9 @@
       s.shipText = typeof v.shipText === 'string' ? v.shipText : null;
       s.source = v.source === 'lookup' && !r.membership ? 'lookup' : 'manual';
       s.edited = !!v.edited;
+      s.notes = Array.isArray(v.notes) ? v.notes.filter(n => typeof n === 'string').slice(0, 3) : [];
+      s.hint = v.hint && Number.isInteger(v.hint.value) && v.hint.value > 0 && typeof v.hint.unit === 'string'
+        ? { value: v.hint.value, unit: v.hint.unit } : null;
       s.linkCheck = v.linkCheck && typeof v.linkCheck.result === 'string' ? v.linkCheck : null;
     }
   }

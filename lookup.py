@@ -409,32 +409,133 @@ def _words(text: str) -> set[str]:
     return {(PAPER_SYNONYMS.get(w, w) if paper else w) for w in (SYNONYMS.get(w, w) for w in raw)}
 
 
-def title_matches(query: str, title) -> bool:
-    """Keep a result only if its title has at least half of the search words.
+# --- Paper size -----------------------------------------------------------
 
-    Numbers and filler words are ignored. A query with no meaningful words
-    accepts any title."""
+_X = r"\s*(?:x|×|by)\s*"
+_SIZE_PATTERNS = {
+    "letter": (rf"\b8\.5\s*(?:in(?:ch)?|\"|”)?{_X}11\b", r"\bletter\b"),
+    "legal": (rf"\b8\.5\s*(?:in(?:ch)?|\"|”)?{_X}14\b", r"\blegal\b"),
+    "tabloid": (rf"\b11\s*(?:in(?:ch)?|\"|”)?{_X}17\b", r"\btabloid\b", r"\bledger\b"),
+    "a4": (r"\ba4\b",),
+}
+SIZE_LABELS = {"letter": "letter (8.5 × 11)", "legal": "legal (8.5 × 14)",
+               "tabloid": "tabloid (11 × 17)", "a4": "A4"}
+
+
+def paper_sizes(text) -> set[str]:
+    """Paper sizes a text names explicitly. Empty when none is stated."""
+    if not isinstance(text, str):
+        return set()
+    low = text.lower()
+    return {size for size, pats in _SIZE_PATTERNS.items() if any(re.search(p, low) for p in pats)}
+
+
+# --- Quantities ------------------------------------------------------------
+
+_UNIT_WORDS = {
+    "ream": "ream", "reams": "ream", "rm": "ream", "rms": "ream",
+    "sheet": "sheet", "sheets": "sheet",
+    "pack": "pack", "packs": "pack", "pk": "pack",
+    "count": "count", "ct": "count", "pcs": "count", "pc": "count",
+    "piece": "count", "pieces": "count",
+    "roll": "roll", "rolls": "roll", "box": "box", "boxes": "box",
+    "bag": "bag", "bags": "bag", "pen": "pen", "pens": "pen",
+    "case": "case", "cases": "case",
+}
+_UNIT_RE = "|".join(sorted(_UNIT_WORDS, key=len, reverse=True))
+# "10 reams", "10-ream", "12ct"; but not "500/ream" (sheets per ream)
+_QTY_RE = re.compile(rf"(?<![\d./])(\d{{1,5}})\s*-?\s*({_UNIT_RE})\b(?!\s*/)")
+_PACK_OF_RE = re.compile(r"\b(?:pack|box|case|set) of (\d{1,5})\b")
+
+
+def quantities(text) -> dict[str, int]:
+    """Explicit "number + unit" statements, first one per unit."""
+    out: dict[str, int] = {}
+    if not isinstance(text, str):
+        return out
+    low = text.lower()
+    for m in _QTY_RE.finditer(low):
+        if low[max(0, m.start() - 1):m.start()] == "/":
+            continue
+        unit = _UNIT_WORDS[m.group(2)]
+        n = int(m.group(1))
+        if n > 0:
+            out.setdefault(unit, n)
+    m = _PACK_OF_RE.search(low)
+    if m and int(m.group(1)) > 0:
+        out.setdefault("pack", int(m.group(1)))
+    return out
+
+
+# Which stated quantity to offer as the row's Count, most useful first.
+_COUNT_UNIT_ORDER = ("ream", "count", "pack", "pen", "roll", "bag", "box", "sheet", "case")
+
+
+def count_hint(query: str, title) -> dict | None:
+    """A count stated in the title, for the person to accept or ignore.
+    Prefers the unit the search used ("10 ream" -> reams)."""
+    have = quantities(title)
+    if not have:
+        return None
+    for unit in list(quantities(query)) + list(_COUNT_UNIT_ORDER):
+        if unit in have:
+            return {"value": have[unit], "unit": unit}
+    return None
+
+
+# --- Scoring ---------------------------------------------------------------
+
+def assess(query: str, title) -> dict:
+    """How well a result title fits the search.
+
+    Hard rules (keep False): fewer than half of the search words, or a paper
+    size that contradicts one the search names. Otherwise a score ranks the
+    store's candidates; the best one is shown."""
+    if not isinstance(title, str) or not title.strip():
+        return {"keep": False, "why": "no title", "score": 0.0, "notes": []}
     want = _words(query)
-    if not want:
-        return True
-    if not isinstance(title, str):
-        return False
     have = _words(title)
-    return 2 * len(want & have) >= len(want)
+    frac = (len(want & have) / len(want)) if want else 1.0
+    if want and 2 * len(want & have) < len(want):
+        return {"keep": False, "why": "didn't match your search", "score": frac, "notes": []}
+
+    notes: list[str] = []
+    score = frac
+    q_sizes, t_sizes = paper_sizes(query), paper_sizes(title)
+    if t_sizes:
+        notes.append("size: " + " / ".join(SIZE_LABELS[s] for s in sorted(t_sizes)))
+    if q_sizes and t_sizes and not (q_sizes & t_sizes):
+        return {"keep": False, "why": "different paper size", "score": score, "notes": notes}
+    if q_sizes and t_sizes & q_sizes:
+        score += 0.5
+    elif not q_sizes and "paper" in _words(query) and t_sizes and "letter" not in t_sizes:
+        score -= 0.5          # no size asked for: prefer standard letter paper
+
+    q_qty, t_qty = quantities(query), quantities(title)
+    for unit, n in q_qty.items():
+        if unit in t_qty:
+            score += 0.3 if t_qty[unit] == n else -0.3
+    return {"keep": True, "why": None, "score": score, "notes": notes}
+
+
+def title_matches(query: str, title) -> bool:
+    """True if the title passes the hard rules in assess()."""
+    return assess(query, title)["keep"]
 
 
 def pick_offers(items, query: str, search_label: str, wanted: set[str],
                 skipped: dict[str, list] | None = None) -> dict[str, dict]:
-    """First (highest-ranked) usable result per wanted retailer.
+    """The best-fitting usable result per wanted retailer.
 
-    Results that map to Costco or Sam's Club are dropped here, whatever they
-    claim (e.g. membership_verified: true). Results whose title does not match
-    the search are dropped and, if `skipped` is given, listed there by store.
+    Every result for a store is scored with assess(); the highest score wins,
+    and Google's order breaks ties. Results that map to Costco or Sam's Club
+    are dropped here, whatever they claim (e.g. membership_verified: true).
+    Rejected titles are listed in `skipped` by store, with the reason.
     """
-    found: dict[str, dict] = {}
+    best: dict[str, tuple[float, int, dict]] = {}
     if not isinstance(items, list):
-        return found
-    for item in items:
+        return {}
+    for pos, item in enumerate(items):
         if not isinstance(item, dict):
             continue
         rid = classify_source(item.get("source"))
@@ -442,19 +543,24 @@ def pick_offers(items, query: str, search_label: str, wanted: set[str],
             # fall back on the link host if the label is unrecognised
             host = _host(item.get("link"))
             rid = next((r.id for r in cfg.RETAILERS if host_matches(host, r.domains)), None)
-        if rid is None or rid in cfg.MEMBERSHIP_RETAILER_IDS or rid not in wanted or rid in found:
+        if rid is None or rid in cfg.MEMBERSHIP_RETAILER_IDS or rid not in wanted:
             continue
         offer = offer_from_item(item, rid, search_label)
         if offer["price"] is None:
             continue
-        if not title_matches(query, offer["title"]):
+        verdict = assess(query, offer["title"])
+        if not verdict["keep"]:
             if skipped is not None and offer["title"]:
                 lst = skipped.setdefault(rid, [])
-                if offer["title"] not in lst and len(lst) < 3:
-                    lst.append(offer["title"])
+                entry = f"{offer['title']} ({verdict['why']})"
+                if entry not in lst and len(lst) < 3:
+                    lst.append(entry)
             continue
-        found[rid] = offer
-    return found
+        offer["match_notes"] = verdict["notes"]
+        offer["count_hint"] = count_hint(query, offer["title"])
+        if rid not in best or verdict["score"] > best[rid][0]:
+            best[rid] = (verdict["score"], pos, offer)
+    return {rid: v[2] for rid, v in best.items()}
 
 
 # --------------------------------------------------------------------------

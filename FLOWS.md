@@ -22,7 +22,15 @@
    search words (numbers and filler words such as "pack" or "count" are ignored). A short
    synonym list in `lookup.py` counts words like printer/copy/multipurpose paper,
    ballpoint/pen and trash/garbage as the same. The paper words only match when "paper" is
-   in the same text. Titles that
+   in the same text.
+   - **Paper size:** if the search names a size (letter, legal, 8.5 x 14, tabloid, A4), a
+     result naming a different size is skipped. If it names none, letter-size results rank
+     above other sizes. Any size a title states is shown as a tag.
+   - **Quantity:** when the search says "10 ream" and a title states a ream count, a matching
+     count ranks higher and a different one lower.
+   - The store's best-scoring result is shown; Google's order breaks ties.
+   - A count stated in the title ("10 Reams", "60-Count", "Pack of 12") is offered as a
+     button. Count is only filled when the person clicks it. Titles that
    don't match are skipped and listed in that store's row, and the store gets its own search
    if it still has nothing. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.

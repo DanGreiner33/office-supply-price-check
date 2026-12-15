@@ -11,7 +11,7 @@ Status: **staging is live, production is unchanged.**
 
 ## Checked in a cloud dev container (15 Dec 2026)
 
-- 80 offline tests pass (Python 3.13 locally; the image uses 3.12).
+- 87 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
   too short.
@@ -40,6 +40,8 @@ Status: **staging is live, production is unchanged.**
   summary no longer gets overwritten.
 - Third live lookup: the filter skipped Target's "Letter Printer Paper", which was the right
   product. Added a short synonym list (printer/copy/multipurpose paper and a few others).
+- Fourth live lookup: Quill showed legal-size (8.5 x 14) paper for a search with no size.
+  Added size detection, quantity matching, best-match picking and count suggestions.
 
 ## Staging setup (as built)
 
