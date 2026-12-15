@@ -1,19 +1,46 @@
 # Railway readiness
 
-Status: **not deployed.** Production (`main`) still runs the old Caddy static app.
-Pushing this work to `main` would replace production, so use a separate staging service first.
+Status: **staging is live, production is unchanged.**
 
-## Checked so far (15 Dec 2026, in a cloud dev container)
+- **Production:** Railway project "Office Supply Price Check", deploys `main`. It still runs
+  the old Caddy static app at https://office-supply-price-check-production.up.railway.app.
+  Merging this branch into `main` would replace it.
+- **Staging:** Railway project `price-check-staging`, environment `staging`, service
+  `price-check`. Deploys branch `claude/magical-gates-l7us4k` on every push, at
+  https://price-check-staging.up.railway.app. Live lookup is off.
 
-- 72 offline tests pass (Python 3.13 locally; the image uses 3.12).
+## Checked in a cloud dev container (15 Dec 2026)
+
+- 73 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
-  too short (the minimum was 24 when tested; it is now 12).
+  too short.
 - With good settings: `/healthz` returns 200 without a login, `/` returns 401 without a login
   and 200 with one, and the process runs as UID/GID 10001 with no extra groups.
 - The ledger folder is created on the volume and owned by 10001. An existing ledger is kept
   across a restart.
+
+## Checked on staging (15 Dec 2026, deploy of `652836a`)
+
+- The first deploy (`c36b9db`) refused to start because the password was under the then
+  24-character minimum. The minimum was lowered to 12 and the next deploy succeeded.
+- Deploy log: volume ready, running as UID 10001, live lookup off, listening on port 8080.
+- `/healthz` returns 200 without a login. `/`, `/legacy/`, `/api/status` and `/app.js` return
+  401 without one.
+- Security headers are present (CSP, HSTS, `X-Frame-Options: DENY`). A lookup POST from
+  another origin is refused.
+- The user logged in and confirmed the page works.
 - Live lookup was **not** tested against Serper. That needs a real key and the user's approval.
+
+## Staging setup (as built)
+
+| Item | Value |
+|---|---|
+| Volume | `price-check-data`, 500 MB, mounted at `/data` |
+| Domain | `price-check-staging.up.railway.app`, port 8080 |
+| Variables set by Claude | `PRICE_CHECK_ORIGIN`, `PRICE_LOOKUP_ENABLED=0`, `PORT=8080` |
+| Variables set by the user | `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD` |
+| Replicas | 1 (from `railway.json`) |
 
 ## Variables (names only, values set in Railway)
 
@@ -26,17 +53,16 @@ Pushing this work to `main` would replace production, so use a separate staging 
 | `SERPER_API_KEY` | entered by the user directly in Railway. Never in chat, git or logs |
 | `PORT`, `RAILWAY_VOLUME_MOUNT_PATH` | injected by Railway |
 
-## Staging steps (each needs the user's go-ahead)
+## Next steps (each needs the user's go-ahead)
 
-1. Create a **separate** Railway service from this branch (not `main`).
-2. Attach a volume (for example at `/data`). Keep one replica.
-3. Set the variables above, with `PRICE_LOOKUP_ENABLED=0`.
-4. Deploy. Check `/healthz`, the login prompt, `/`, `/legacy/`, and that Go says lookup is off.
-5. Only then, if approved: the user enters `SERPER_API_KEY`, sets `PRICE_LOOKUP_ENABLED=1`,
-   and runs one or two test lookups while watching the credit counts in `/api/status`.
+1. **Live lookup on staging:** the user enters `SERPER_API_KEY` in Railway, sets
+   `PRICE_LOOKUP_ENABLED=1`, and runs one or two test lookups while watching the credit counts
+   in `/api/status`. Each lookup uses up to 4 of the 200 trial credits. Lookups stop at 190.
+2. **Replace production:** give the production service a volume and the variables above,
+   then merge this branch into `main`. Check that saved data still loads at `/legacy/`.
 
 ## Not built (by decision)
 
-- SSO. The shared password is built but not yet in use.
+- SSO. Staging uses the shared password; production does not have the new app yet.
 - Real Costco or Sam's Club member login. These rows stay manual.
 - An ordering agent.
