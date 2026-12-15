@@ -20,6 +20,12 @@ class SettingsTests(unittest.TestCase):
         s = railway_app.load_settings(GOOD)
         self.assertEqual(s["origin"], "https://price-check-staging.up.railway.app")
 
+    def test_minimum_password_length_is_12(self):
+        self.assertEqual(railway_app.MIN_PASSWORD_LENGTH, 12)
+        railway_app.load_settings({**GOOD, "PRICE_CHECK_PASSWORD": "x" * 12})
+        with self.assertRaises(railway_app.ConfigError):
+            railway_app.load_settings({**GOOD, "PRICE_CHECK_PASSWORD": "x" * 11})
+
     def test_refuses_missing_or_weak(self):
         for bad in ({}, {**GOOD, "PRICE_CHECK_PASSWORD": "short"},
                     {**GOOD, "PRICE_CHECK_USERNAME": " "}, {**GOOD, "PRICE_CHECK_ORIGIN": ""},

@@ -8,7 +8,7 @@ Pushing this work to `main` would replace production, so use a separate staging 
 - 72 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
-  shorter than 24 characters.
+  too short (the minimum was 24 when tested; it is now 12).
 - With good settings: `/healthz` returns 200 without a login, `/` returns 401 without a login
   and 200 with one, and the process runs as UID/GID 10001 with no extra groups.
 - The ledger folder is created on the volume and owned by 10001. An existing ledger is kept
@@ -20,7 +20,7 @@ Pushing this work to `main` would replace production, so use a separate staging 
 | Name | Value |
 |---|---|
 | `PRICE_CHECK_USERNAME` | shared username |
-| `PRICE_CHECK_PASSWORD` | random, 24+ characters (Railway secret) |
+| `PRICE_CHECK_PASSWORD` | 12+ characters; longer and random is safer (Railway secret) |
 | `PRICE_CHECK_ORIGIN` | the service's public https origin, exactly |
 | `PRICE_LOOKUP_ENABLED` | `0` until lookup is approved, then `1` |
 | `SERPER_API_KEY` | entered by the user directly in Railway. Never in chat, git or logs |

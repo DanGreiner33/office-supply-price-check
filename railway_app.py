@@ -3,7 +3,7 @@ an exact-origin check on writes, and HSTS.
 
 Required variables (names only; values live in Railway, never in git):
   PRICE_CHECK_USERNAME   shared username
-  PRICE_CHECK_PASSWORD   shared password, random, at least 24 characters
+  PRICE_CHECK_PASSWORD   shared password, at least 12 characters
   PRICE_CHECK_ORIGIN     the public https origin, e.g. https://name.up.railway.app
 Optional:
   PRICE_LOOKUP_ENABLED   "1" turns live lookup on (default off)
@@ -20,7 +20,7 @@ import lookup as lookup_mod
 import provider_config as cfg
 from server import App, BasicAuth
 
-MIN_PASSWORD_LENGTH = 24
+MIN_PASSWORD_LENGTH = 12
 
 
 class ConfigError(Exception):
