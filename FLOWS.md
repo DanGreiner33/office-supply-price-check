@@ -14,8 +14,10 @@
    - then, only for stores still missing, in this order: `q Quill`, `q Target`, `q Walmart`.
      A store-specific search fills only its own store.
 6. Before each search it checks the limits: trial credits (200, with 10 always kept back,
-   so 190 usable), 80 per UTC day, 6 per minute. It writes one spent credit to the ledger
-   **before** sending, so a timeout or crash can never leave a credit uncounted.
+   so 190 usable), 80 searches per UTC day, 6 per minute. Each Serper Shopping search costs
+   **2 credits**, so a lookup costs 2 to 8 credits and 190 credits is 95 searches. It writes
+   the 2 credits to the ledger **before** sending, so a timeout or crash can never leave
+   credits uncounted.
 7. Each store takes the top-ranked usable result. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.
 8. The page fills price, shipping (only for explicit "Free delivery" or "$X delivery"),
@@ -28,10 +30,12 @@ Lookups pause, and stay paused until a person fixes the cause, when any of these
 - there is no data volume, so credit use can't be recorded
 - the ledger file can't be read, has the wrong shape, or can't be written
 - the provider rejects the key (401/403) or reports no quota (402/429)
-- the provider reports a credit charge it can't explain (not a number, or more than 1 per search)
+- the provider reports a credit charge it can't explain (not a number, or more than 2 per
+  search). Any extra credits are added to the count first.
 
-A paused ledger is never overwritten. To resume, inspect
-`<volume>/office-price-check/serper-credit-usage.json`, fix it, and restart.
+The pause reason is written to the ledger, so it survives restarts and redeploys. To resume,
+inspect `<volume>/office-price-check/serper-credit-usage.json`, fix the cause, set
+`paused_reason` to `null`, and restart. An unreadable ledger is never overwritten.
 
 ## Check link
 

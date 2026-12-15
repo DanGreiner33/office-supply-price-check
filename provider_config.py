@@ -21,9 +21,10 @@ REQUEST_TIMEOUT_SECONDS = 12
 # --- Spend limits (local safety limits, not Serper's) ---------------------
 
 MAX_CALLS_PER_LOOKUP = 4      # one general search + up to three fallbacks
-DAY_LIMIT = 80                # searches per UTC day
-TRIAL_LIMIT = 200             # non-renewing trial credits
+DAY_LIMIT = 80                # searches per UTC day (each costs CREDITS_PER_SEARCH)
+TRIAL_LIMIT = 200             # non-renewing trial credits (not searches)
 REQUEST_RESERVE = 10          # credits never spent, kept as a safety margin
+CREDITS_PER_SEARCH = 2        # Serper charges 2 credits per Shopping search (seen 15 Dec 2026)
 CACHE_TTL_SECONDS = 15 * 60   # 15 minutes
 CACHE_MAX_ENTRIES = 100
 RATE_LIMIT_PER_MINUTE = 6     # searches per minute, per process

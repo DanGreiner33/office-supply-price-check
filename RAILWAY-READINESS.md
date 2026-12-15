@@ -11,7 +11,7 @@ Status: **staging is live, production is unchanged.**
 
 ## Checked in a cloud dev container (15 Dec 2026)
 
-- 73 offline tests pass (Python 3.13 locally; the image uses 3.12).
+- 76 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
   too short.
@@ -30,7 +30,9 @@ Status: **staging is live, production is unchanged.**
 - Security headers are present (CSP, HSTS, `X-Frame-Options: DENY`). A lookup POST from
   another origin is refused.
 - The user logged in and confirmed the page works.
-- Live lookup was **not** tested against Serper. That needs a real key and the user's approval.
+- First live lookup (18:32 UTC): Serper charged 2 credits for one Shopping search, not the
+  assumed 1. The app paused lookups as designed. It now counts 2 credits per search, and a
+  pause is saved in the ledger so it survives restarts.
 
 ## Staging setup (as built)
 
@@ -57,7 +59,8 @@ Status: **staging is live, production is unchanged.**
 
 1. **Live lookup on staging:** the user enters `SERPER_API_KEY` in Railway, sets
    `PRICE_LOOKUP_ENABLED=1`, and runs one or two test lookups while watching the credit counts
-   in `/api/status`. Each lookup uses up to 4 of the 200 trial credits. Lookups stop at 190.
+   in `/api/status`. Each search costs 2 credits and a lookup makes up to 4 searches, so a
+   lookup costs 2 to 8 of the 200 trial credits. Lookups stop at 190.
 2. **Replace production:** give the production service a volume and the variables above,
    then merge this branch into `main`. Check that saved data still loads at `/legacy/`.
 

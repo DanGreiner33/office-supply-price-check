@@ -73,12 +73,17 @@ def urllib_transport(url: str, headers: dict, body: dict, timeout: float) -> tup
 # --------------------------------------------------------------------------
 
 class CreditLedger:
-    """Counts searches spent, on disk, so limits survive restarts.
+    """Counts credits and searches spent, on disk, so limits survive restarts.
 
-    File shape: {"version": 1, "trial_used": int, "days": {"YYYY-MM-DD": int}}
+    File shape (version 2):
+      {"version": 2, "credits_used": int, "days": {"YYYY-MM-DD": searches},
+       "paused_reason": str | null}
+    Version 1 files counted searches as one credit each; they are upgraded by
+    multiplying by CREDITS_PER_SEARCH (the real cost).
+
     A missing file is created fresh. A file that exists but cannot be parsed,
-    or any write failure, puts the ledger in the paused state until a person
-    fixes it.
+    or any write failure, pauses lookups. A pause is written to the file, so
+    it survives restarts and redeploys until a person clears paused_reason.
     """
 
     def __init__(self, path: Path | None, clock: Callable[[], float] = time.time):
@@ -92,7 +97,7 @@ class CreditLedger:
     # -- persistence --
     @staticmethod
     def empty() -> dict:
-        return {"version": 1, "trial_used": 0, "days": {}}
+        return {"version": 2, "credits_used": 0, "days": {}, "paused_reason": None}
 
     def _load(self) -> None:
         if self.path is None:
@@ -105,20 +110,36 @@ class CreditLedger:
                 self._write(self._data)
                 return
             data = json.loads(self.path.read_text(encoding="utf-8"))
+            if self._valid_v1(data):
+                data = {"version": 2,
+                        "credits_used": data["trial_used"] * cfg.CREDITS_PER_SEARCH,
+                        "days": data["days"], "paused_reason": None}
+                self._write(data)
             if not self._valid(data):
                 raise ValueError("ledger has an unexpected shape")
             self._data = data
+            self.paused_reason = data["paused_reason"]
         except Exception as e:  # noqa: BLE001 - any failure must fail closed
             self._data = None
             self.paused_reason = f"Credit ledger unreadable ({type(e).__name__}); lookups paused."
 
     @staticmethod
-    def _valid(d) -> bool:
+    def _days_ok(days) -> bool:
+        return isinstance(days, dict) and all(
+            isinstance(k, str) and isinstance(v, int) and v >= 0 for k, v in days.items())
+
+    @classmethod
+    def _valid_v1(cls, d) -> bool:
         return (isinstance(d, dict) and d.get("version") == 1
                 and isinstance(d.get("trial_used"), int) and d["trial_used"] >= 0
-                and isinstance(d.get("days"), dict)
-                and all(isinstance(k, str) and isinstance(v, int) and v >= 0
-                        for k, v in d["days"].items()))
+                and cls._days_ok(d.get("days")))
+
+    @classmethod
+    def _valid(cls, d) -> bool:
+        return (isinstance(d, dict) and d.get("version") == 2
+                and isinstance(d.get("credits_used"), int) and d["credits_used"] >= 0
+                and cls._days_ok(d.get("days"))
+                and (d.get("paused_reason") is None or isinstance(d.get("paused_reason"), str)))
 
     def _write(self, data: dict) -> None:
         assert self.path is not None
@@ -144,15 +165,17 @@ class CreditLedger:
         with self._lock:
             if self._data is None:
                 return {"paused": True, "reason": self.paused_reason,
-                        "trial_used": None, "today_used": None}
+                        "credits_used": None, "today_searches": None}
+            used = self._data["credits_used"]
             return {
                 "paused": self.paused_reason is not None,
                 "reason": self.paused_reason,
-                "trial_used": self._data["trial_used"],
+                "credits_used": used,
+                "credits_per_search": cfg.CREDITS_PER_SEARCH,
                 "trial_limit": cfg.TRIAL_LIMIT,
                 "reserve": cfg.REQUEST_RESERVE,
-                "trial_spendable_left": max(0, cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE - self._data["trial_used"]),
-                "today_used": self._data["days"].get(self.today(), 0),
+                "credits_left_to_spend": max(0, cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE - used),
+                "today_searches": self._data["days"].get(self.today(), 0),
                 "day_limit": cfg.DAY_LIMIT,
             }
 
@@ -161,37 +184,58 @@ class CreditLedger:
         with self._lock:
             if self._data is None or self.paused_reason:
                 return "metering_paused"
-            if self._data["trial_used"] + 1 > cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE:
+            if self._data["credits_used"] + cfg.CREDITS_PER_SEARCH > cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE:
                 return "trial_exhausted"
             if self._data["days"].get(self.today(), 0) + 1 > cfg.DAY_LIMIT:
                 return "day_limit"
             return None
 
+    def _commit(self, new: dict) -> bool:
+        try:
+            self._write(new)
+        except Exception as e:  # noqa: BLE001
+            self.paused_reason = f"Credit ledger write failed ({type(e).__name__}); lookups paused."
+            return False
+        self._data = new
+        return True
+
     def record_spend(self) -> bool:
-        """Record one search. Called BEFORE the request goes out, so a crash
-        or timeout never leaves a spent credit unrecorded. Returns False (and
-        pauses) if the write fails."""
+        """Record one search at its expected cost. Called BEFORE the request
+        goes out, so a crash or timeout never leaves spent credits
+        unrecorded. Returns False (and pauses) if the write fails."""
         with self._lock:
             if self._data is None or self.paused_reason:
                 return False
             new = json.loads(json.dumps(self._data))
-            new["trial_used"] += 1
+            new["credits_used"] += cfg.CREDITS_PER_SEARCH
             day = self.today()
             new["days"][day] = new["days"].get(day, 0) + 1
-            # keep the file small: last 60 days
-            for k in sorted(new["days"])[:-60]:
+            for k in sorted(new["days"])[:-60]:   # keep the file small: last 60 days
                 del new["days"][k]
-            try:
-                self._write(new)
-            except Exception as e:  # noqa: BLE001
-                self.paused_reason = f"Credit ledger write failed ({type(e).__name__}); lookups paused."
-                return False
-            self._data = new
-            return True
+            return self._commit(new)
+
+    def record_extra(self, credits: int) -> None:
+        """Add credits the provider charged beyond the expected cost."""
+        with self._lock:
+            if self._data is None or credits <= 0:
+                return
+            new = json.loads(json.dumps(self._data))
+            new["credits_used"] += credits
+            self._commit(new)
 
     def pause(self, reason: str) -> None:
+        """Pause lookups and write the reason to the ledger so it survives restarts."""
         with self._lock:
             self.paused_reason = reason
+            if self._data is None:
+                return
+            new = json.loads(json.dumps(self._data))
+            new["paused_reason"] = reason
+            try:
+                self._write(new)
+                self._data = new
+            except Exception:  # noqa: BLE001 - still paused in memory
+                pass
 
 
 # --------------------------------------------------------------------------
@@ -457,9 +501,13 @@ class PriceLookup:
         if credits is not None and not isinstance(credits, (int, float)):
             self.ledger.pause("Provider credit report unreadable; lookups paused.")
             return "metering_paused", None
-        if isinstance(credits, (int, float)) and credits > 1:
-            # One search must cost one credit. Anything else breaks our metering.
-            self.ledger.pause(f"Provider charged {credits} credits for one search; lookups paused.")
+        if isinstance(credits, (int, float)) and credits > cfg.CREDITS_PER_SEARCH:
+            # Charged more than expected: count the difference, then stop so a
+            # person can check the price before more credits go.
+            extra = int(-(-(credits - cfg.CREDITS_PER_SEARCH) // 1))  # round up
+            self.ledger.record_extra(extra)
+            self.ledger.pause(f"Provider charged {credits} credits for one search "
+                              f"(expected {cfg.CREDITS_PER_SEARCH}); lookups paused.")
         return "ok", data.get("shopping")
 
     def _run(self, q: str, key: str, manual: dict, cache_key: str) -> dict:

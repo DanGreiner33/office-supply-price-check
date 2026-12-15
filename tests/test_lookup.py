@@ -33,6 +33,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg.CACHE_TTL_SECONDS, 900)
         self.assertEqual(cfg.CACHE_MAX_ENTRIES, 100)
         self.assertEqual(cfg.RATE_LIMIT_PER_MINUTE, 6)
+        self.assertEqual(cfg.CREDITS_PER_SEARCH, 2)
 
     def test_retailers(self):
         self.assertEqual([r.id for r in cfg.RETAILERS], ["walmart", "target", "costco", "sams", "quill"])
@@ -256,7 +257,7 @@ class LookupFlowTests(unittest.TestCase):
             pl = make(tmp, t)
             res = pl.lookup("tape")
             self.assertEqual(len(t.calls), 4)
-            self.assertEqual(pl.ledger.snapshot()["trial_used"], 4)
+            self.assertEqual(pl.ledger.snapshot()["credits_used"], 8)
             self.assertEqual(res["calls_made"], 4)
             self.assertIsNone(res["stopped"])
 
@@ -285,9 +286,17 @@ class LookupFlowTests(unittest.TestCase):
 
     def test_unexpected_credit_cost_pauses(self):
         with TempEnv() as tmp:
-            pl = make(tmp, FakeTransport([(200, {"shopping": ALL_THREE, "credits": 2})]))
+            pl = make(tmp, FakeTransport([(200, {"shopping": ALL_THREE, "credits": 3})]))
             pl.lookup("tape")
             self.assertFalse(pl.status()["lookup_available"])
+            self.assertEqual(pl.ledger.snapshot()["credits_used"], 3, "extra credit recorded")
+
+    def test_expected_credit_cost_does_not_pause(self):
+        with TempEnv() as tmp:
+            pl = make(tmp, FakeTransport([(200, {"shopping": ALL_THREE, "credits": 2})]))
+            pl.lookup("tape")
+            self.assertTrue(pl.status()["lookup_available"])
+            self.assertEqual(pl.ledger.snapshot()["credits_used"], 2)
 
     def test_unreadable_credit_report_pauses(self):
         with TempEnv() as tmp:
@@ -317,8 +326,27 @@ class LedgerTests(unittest.TestCase):
             self.assertTrue(self.path(tmp).exists())
             self.assertTrue(led.record_spend())
             again = L.CreditLedger(self.path(tmp), clock=FakeClock())
-            self.assertEqual(again.snapshot()["trial_used"], 1)
-            self.assertEqual(again.snapshot()["today_used"], 1)
+            self.assertEqual(again.snapshot()["credits_used"], 2)
+            self.assertEqual(again.snapshot()["today_searches"], 1)
+
+    def test_v1_ledger_upgraded_at_real_cost(self):
+        with TempEnv() as tmp:
+            p = self.path(tmp)
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps({"version": 1, "trial_used": 1, "days": {"2026-12-15": 1}}))
+            led = L.CreditLedger(p, clock=FakeClock())
+            self.assertEqual(led.snapshot()["credits_used"], 2)
+            self.assertFalse(led.snapshot()["paused"])
+            on_disk = json.loads(p.read_text())
+            self.assertEqual((on_disk["version"], on_disk["credits_used"]), (2, 2))
+
+    def test_pause_survives_restart(self):
+        with TempEnv() as tmp:
+            led = L.CreditLedger(self.path(tmp), clock=FakeClock())
+            led.pause("checked by a person later")
+            again = L.CreditLedger(self.path(tmp), clock=FakeClock())
+            self.assertEqual(again.check_can_spend(), "metering_paused")
+            self.assertEqual(again.snapshot()["reason"], "checked by a person later")
 
     def test_no_volume_pauses(self):
         led = L.CreditLedger(None)
@@ -356,7 +384,7 @@ class LedgerTests(unittest.TestCase):
         with TempEnv() as tmp:
             p = self.path(tmp)
             p.parent.mkdir(parents=True)
-            p.write_text(json.dumps({"version": 1, "trial_used": 189, "days": {}}))
+            p.write_text(json.dumps({"version": 2, "credits_used": 188, "days": {}, "paused_reason": None}))
             led = L.CreditLedger(p, clock=FakeClock())
             self.assertIsNone(led.check_can_spend())
             self.assertTrue(led.record_spend())
@@ -377,13 +405,13 @@ class LedgerTests(unittest.TestCase):
         with TempEnv() as tmp:
             p = self.path(tmp)
             p.parent.mkdir(parents=True)
-            p.write_text(json.dumps({"version": 1, "trial_used": 188, "days": {}}))
+            p.write_text(json.dumps({"version": 2, "credits_used": 186, "days": {}, "paused_reason": None}))
             t = FakeTransport()
             pl = make(tmp, t)
             res = pl.lookup("tape")
             self.assertEqual(len(t.calls), 2)
             self.assertEqual(res["stopped"], "trial_exhausted")
-            self.assertEqual(pl.ledger.snapshot()["trial_used"], 190)
+            self.assertEqual(pl.ledger.snapshot()["credits_used"], 190)
 
 
 if __name__ == "__main__":
