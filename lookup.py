@@ -382,12 +382,31 @@ FILLER_WORDS = frozenset({
 })
 
 
+# Words that mean the same thing in an office-supply listing. Each word maps
+# to one shared form, after a plural "s" is removed. Keep groups narrow: a
+# wrong synonym lets the wrong product through.
+_SYNONYM_GROUPS = (
+    ("pen", ("pen", "ballpoint", "rollerball")),
+    ("trash", ("trash", "garbage", "waste", "refuse")),
+    ("bag", ("bag", "liner")),
+    ("sticky", ("sticky", "post")),          # "Post-it notes"
+    ("clip", ("clip", "paperclip")),
+    ("disinfect", ("disinfect", "disinfecting", "disinfectant", "sanitizing", "sanitizer")),
+    ("tissue", ("tissue", "kleenex")),
+)
+SYNONYMS = {w: canon for canon, words in _SYNONYM_GROUPS for w in words}
+# Only when "paper" is in the same text, so "printer ink" never matches copy paper.
+PAPER_SYNONYMS = {w: "copy" for w in
+                  ("copy", "printer", "printing", "multipurpose", "multiuse", "laser", "inkjet")}
+
+
 def _words(text: str) -> set[str]:
-    out = set()
+    raw = []
     for w in re.findall(r"[a-z]+", text.lower()):
         if len(w) >= 3 and w not in FILLER_WORDS:
-            out.add(w[:-1] if w.endswith("s") and len(w) > 3 else w)
-    return out
+            raw.append(w[:-1] if w.endswith("s") and len(w) > 3 else w)
+    paper = "paper" in raw
+    return {(PAPER_SYNONYMS.get(w, w) if paper else w) for w in (SYNONYMS.get(w, w) for w in raw)}
 
 
 def title_matches(query: str, title) -> bool:

@@ -11,7 +11,7 @@ Status: **staging is live, production is unchanged.**
 
 ## Checked in a cloud dev container (15 Dec 2026)
 
-- 79 offline tests pass (Python 3.13 locally; the image uses 3.12).
+- 80 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
   too short.
@@ -38,6 +38,8 @@ Status: **staging is live, production is unchanged.**
   products (cardstock, colour paper), and "Free delivery on $35+" was shown as $0 shipping.
   Fixed: titles must match the search, thresholds leave shipping unknown, and the lookup
   summary no longer gets overwritten.
+- Third live lookup: the filter skipped Target's "Letter Printer Paper", which was the right
+  product. Added a short synonym list (printer/copy/multipurpose paper and a few others).
 
 ## Staging setup (as built)
 

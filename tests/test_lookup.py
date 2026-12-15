@@ -121,6 +121,22 @@ class ParsingTests(unittest.TestCase):
         self.assertTrue(L.title_matches("Sharpie markers 12 pack", "SHARPIE Permanent Markers, Fine, 12 Count"))
         self.assertTrue(L.title_matches("12 pk", "anything"), "no meaningful words accepts any title")
 
+    def test_synonyms(self):
+        q = "copy paper 10 ream"
+        # seen live on staging, 15 Dec 2026: right product, different word
+        self.assertTrue(L.title_matches(q, "Letter Printer Paper White up&up"))
+        self.assertTrue(L.title_matches(q, "Multipurpose Paper, 8.5 x 11, 10 Reams"))
+        self.assertTrue(L.title_matches("ballpoint pens", "BIC Round Stic Pen, Black, 60 Count"))
+        self.assertTrue(L.title_matches("garbage bags 13 gallon", "Hefty Trash Bags, 13 Gallon"))
+        self.assertTrue(L.title_matches("sticky notes 3x3", "Post-it Notes, 3 x 3 in"))
+        self.assertTrue(L.title_matches("disinfecting wipes", "Clorox Disinfectant Wipes"))
+        # still rejected
+        self.assertFalse(L.title_matches(q, "Neenah Paper Creative Collection Premium Cardstock 65 lb"))
+        self.assertFalse(L.title_matches(q, "Canon ZINK Photo Paper Pack"))
+        self.assertFalse(L.title_matches("ballpoint pens", "Sharpie Permanent Markers"))
+        # paper words only count as the same next to "paper"
+        self.assertFalse(L.title_matches("printer ink black", "Copy Paper, 10 Reams"))
+
     def test_mismatched_title_skipped_and_reported(self):
         skipped = {}
         items = [item("Walmart", "$7.28", title="Pen+gear Kraft Cardstock Paper"),

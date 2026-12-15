@@ -19,7 +19,10 @@
    the 2 credits to the ledger **before** sending, so a timeout or crash can never leave
    credits uncounted.
 7. Each store takes the top-ranked usable result whose title contains at least half of the
-   search words (numbers and filler words such as "pack" or "count" are ignored). Titles that
+   search words (numbers and filler words such as "pack" or "count" are ignored). A short
+   synonym list in `lookup.py` counts words like printer/copy/multipurpose paper,
+   ballpoint/pen and trash/garbage as the same. The paper words only match when "paper" is
+   in the same text. Titles that
    don't match are skipped and listed in that store's row, and the store gets its own search
    if it still has nothing. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.
