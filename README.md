@@ -11,9 +11,7 @@ Retailers: Walmart, Target, Costco, Sam's Club, Quill.
 - **Costco, Sam's Club** are member-price rows, entered by hand. Lookup never fills them.
 - The table shows only price and product link. Green is the lowest listed price; shipping
   and pack size are not included. Prices are never guessed. Blank means unknown.
-- Retailer links are only filled when Google gives a real retailer URL. Google listing links
-  are shown separately. Every row has a manual search link.
-- **Check link** is a separate action. It only says whether the page loads.
+- The Product link column shows only a store search link for the typed item.
 
 The original manual-entry tool is kept at **`/legacy/`**, unchanged apart from a one-line
 "legacy" note, so data saved in the browser (key `osc-v2`) still loads. The new page saves

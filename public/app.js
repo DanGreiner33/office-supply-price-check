@@ -55,16 +55,6 @@
     kids.flat().forEach(k => k && e.append(k));
     return e;
   };
-  function safeHttps(url) {
-    try { const u = new URL(url); return u.protocol === 'https:' ? u.href : null; }
-    catch { return null; }
-  }
-  function onRetailerDomain(url, r) {
-    try {
-      const h = new URL(url).hostname.toLowerCase();
-      return r.domains.some(d => h === d || h.endsWith('.' + d));
-    } catch { return false; }
-  }
   function setStatus(msg, warn) {
     $status.textContent = msg || '';
     $status.className = 'status' + (warn ? ' warn' : '');
@@ -80,8 +70,6 @@
         inputs[f] = el('input', { class: 'w', inputMode: 'decimal', placeholder: 'unknown',
                                   'data-f': f, 'aria-label': r.name + ' ' + f });
       }
-      const link = el('input', { class: 'link', type: 'url', placeholder: 'paste product link',
-                                 'data-f': 'link', 'aria-label': r.name + ' product link' });
       tr.append(
         el('td', {},
           el('span', { class: 'rname', text: r.name }),
@@ -89,7 +77,7 @@
           el('div', { class: 'badges', 'data-badges': '' }),
           el('div', { class: 'ptitle', 'data-title': '' })),
         el('td', { class: 'n' }, inputs.price),
-        el('td', {}, link, el('div', { class: 'links', 'data-links': '' })),
+        el('td', {}, el('div', { class: 'links', 'data-links': '' })),
       );
       $rows.append(tr);
     }
@@ -106,7 +94,6 @@
   function fillInputs(id) {
     const tr = $rows.querySelector(`tr[data-id="${id}"]`), s = state[id];
     for (const f of FIELDS) tr.querySelector(`[data-f="${f}"]`).value = s[f] === null ? '' : String(s[f]);
-    tr.querySelector('[data-f="link"]').value = s.link || '';
   }
 
   function drawMeta(id) {
@@ -125,34 +112,9 @@
 
     const links = tr.querySelector('[data-links]'); links.textContent = '';
     const q = encodeURIComponent($q.value.trim());
-    const url = safeHttps(s.link);
-    if (url) {
-      links.append(el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: 'Open link' }));
-      if (onRetailerDomain(url, r)) {
-        const b = el('button', { type: 'button', class: 'small', text: 'Check link' });
-        b.addEventListener('click', () => checkLink(id, b));
-        links.append(b);
-      } else {
-        links.append(el('span', { class: 'badge warn', text: 'not a ' + r.name + ' link' }));
-      }
-      const lc = s.linkCheck;
-      if (lc) {
-        const map = { loads: ['page loads; product not confirmed', 'good'], not_found: ['page not found', 'bad'],
-                      redirected_offsite: ['redirects off site', 'bad'] };
-        const [t, c] = map[lc.result] || ['link check: unknown', 'warn'];
-        links.append(el('span', { class: 'badge ' + c, text: t, title: lc.detail || '' }));
-      } else {
-        links.append(el('span', { class: 'badge', text: 'link not checked' }));
-      }
-    } else if (s.link) {
-      links.append(el('span', { class: 'badge bad', text: 'link must start with https://' }));
-    }
-    if (s.google) {
-      const g = safeHttps(s.google);
-      if (g) links.append(el('a', { href: g, target: '_blank', rel: 'noopener noreferrer', text: 'Google listing' }));
-    }
-    if (q) links.append(el('a', { href: r.search(q), target: '_blank', rel: 'noopener noreferrer',
-                                  text: 'Search ' + r.name + ' →' }));
+    // the Product link column shows only the store search link
+    links.append(el('a', { class: 'searchlink', href: r.search(q), target: '_blank',
+                           rel: 'noopener noreferrer', text: 'Search ' + r.name + ' →' }));
   }
 
   // ---------- math ----------
@@ -181,7 +143,6 @@
                    el('p', { class: 'winline', text: `${w.r.name}: ${money(w.price)}` }));
     const caveats = ['shipping and pack size not included'];
     if (w.s.source === 'lookup') caveats.push('variant not confirmed');
-    if (!w.s.linkCheck || w.s.linkCheck.result !== 'loads') caveats.push('link not checked');
     $result.append(el('p', { class: 'sr', text: caveats.join(' · ') }));
     if (list.length > 1) {
       const ul = el('ul', { class: 'rank' });
@@ -270,18 +231,6 @@
       $go.disabled = false;
       loadStatus(true).then(() => {});
     }
-  }
-
-  async function checkLink(id, btn) {
-    const s = state[id];
-    btn.disabled = true; btn.textContent = 'Checking…';
-    try {
-      const r = await api('/api/check-link', { url: s.link });
-      s.linkCheck = r.data && r.data.result ? r.data : { result: 'unknown', detail: 'No answer.' };
-    } catch {
-      s.linkCheck = { result: 'unknown', detail: 'Check failed.' };
-    }
-    drawMeta(id); compute(); save();
   }
 
   // ---------- storage ----------

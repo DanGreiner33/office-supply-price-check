@@ -61,7 +61,9 @@ or `unknown` (blocked, timed out, or an unexpected status).
 
 ## Ranking
 
-The table has three columns: Retailer, Price and Product link. The lowest price is green.
+The table has three columns: Retailer, Price and Product link. The Product link column
+shows only a "Search <store> →" link for the typed item; retailer links, Google listing
+links and Check link are no longer shown on the page. The lowest price is green.
 Shipping and pack size are not part of the comparison, so the winner always carries the
 caveat "shipping and pack size not included", plus "variant not confirmed" for a looked-up
-price and "link not checked" until Check link says the page loads.
+price.
