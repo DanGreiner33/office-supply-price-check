@@ -2,6 +2,7 @@
 !Dockerfile
 !provider_config.py
 !lookup.py
+!member_prices.py
 !server.py
 !railway_app.py
 !railway_start.py

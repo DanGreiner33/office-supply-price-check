@@ -17,6 +17,7 @@ import os
 from urllib.parse import urlsplit
 
 import lookup as lookup_mod
+import member_prices as mp_mod
 import provider_config as cfg
 from server import App, BasicAuth
 
@@ -59,4 +60,5 @@ def build_app(env=None, *, transport=lookup_mod.urllib_transport) -> App:
     ledger = lookup_mod.CreditLedger(cfg.ledger_path())
     lk = lookup_mod.PriceLookup(ledger=ledger, transport=transport)
     return App(lookup=lk, auth=BasicAuth(s["username"], s["password"]),
-               allowed_origin=s["origin"], hsts=True)
+               allowed_origin=s["origin"], hsts=True,
+               member_prices=mp_mod.MemberPriceStore(mp_mod.default_path()))
