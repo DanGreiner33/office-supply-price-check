@@ -45,7 +45,7 @@ class FakeTransport:
         return r
 
 
-def item(source, price, link=None, title="Item", delivery=None, **extra):
+def item(source, price, link=None, title="Copy Paper, Tape and Pens", delivery=None, **extra):
     d = {"title": title, "source": source, "price": price, "link": link}
     if delivery is not None:
         d["delivery"] = delivery

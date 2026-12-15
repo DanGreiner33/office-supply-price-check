@@ -18,9 +18,13 @@
    **2 credits**, so a lookup costs 2 to 8 credits and 190 credits is 95 searches. It writes
    the 2 credits to the ledger **before** sending, so a timeout or crash can never leave
    credits uncounted.
-7. Each store takes the top-ranked usable result. Costco and Sam's Club results are
+7. Each store takes the top-ranked usable result whose title contains at least half of the
+   search words (numbers and filler words such as "pack" or "count" are ignored). Titles that
+   don't match are skipped and listed in that store's row, and the store gets its own search
+   if it still has nothing. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.
-8. The page fills price, shipping (only for explicit "Free delivery" or "$X delivery"),
+8. The page fills price, shipping (only when the text is exactly "Free delivery" or
+   "$X delivery"; anything with a threshold such as "Free delivery on $35+" stays unknown),
    the retailer link (only if it's an https URL on that retailer's domain), the Google
    listing link and the product title. Count and ounces are kept from what the person typed.
 

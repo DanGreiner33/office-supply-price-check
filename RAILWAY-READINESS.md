@@ -11,7 +11,7 @@ Status: **staging is live, production is unchanged.**
 
 ## Checked in a cloud dev container (15 Dec 2026)
 
-- 76 offline tests pass (Python 3.13 locally; the image uses 3.12).
+- 79 offline tests pass (Python 3.13 locally; the image uses 3.12).
 - `docker build` succeeds (`python:3.12-slim`).
 - The container refuses to start when the login variables are missing or the password is
   too short.
@@ -33,6 +33,11 @@ Status: **staging is live, production is unchanged.**
 - First live lookup (18:32 UTC): Serper charged 2 credits for one Shopping search, not the
   assumed 1. The app paused lookups as designed. It now counts 2 credits per search, and a
   pause is saved in the ledger so it survives restarts.
+
+- Second live lookup: all three stores returned, but Walmart and Target were the wrong
+  products (cardstock, colour paper), and "Free delivery on $35+" was shown as $0 shipping.
+  Fixed: titles must match the search, thresholds leave shipping unknown, and the lookup
+  summary no longer gets overwritten.
 
 ## Staging setup (as built)
 

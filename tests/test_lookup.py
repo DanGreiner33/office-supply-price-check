@@ -110,6 +110,25 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(o["match"], "unverified")
         self.assertEqual(o["link_status"], "unchecked")
 
+    def test_title_must_match_search(self):
+        q = "copy paper 10 ream"
+        self.assertTrue(L.title_matches(q, "Quill Brand 8.5 x 14 Copy Paper"))
+        self.assertTrue(L.title_matches(q, "Copy Paper, 10 Reams, 5000 Sheets"))
+        # seen live on staging, 15 Dec 2026
+        self.assertFalse(L.title_matches(q, "Pen+gear Kraft Cardstock Paper"))
+        self.assertFalse(L.title_matches(q, "Astrobrights Color Paper"))
+        self.assertFalse(L.title_matches(q, None))
+        self.assertTrue(L.title_matches("Sharpie markers 12 pack", "SHARPIE Permanent Markers, Fine, 12 Count"))
+        self.assertTrue(L.title_matches("12 pk", "anything"), "no meaningful words accepts any title")
+
+    def test_mismatched_title_skipped_and_reported(self):
+        skipped = {}
+        items = [item("Walmart", "$7.28", title="Pen+gear Kraft Cardstock Paper"),
+                 item("Walmart", "$39.99", title="Pen+Gear Copy Paper, 10 Reams")]
+        found = L.pick_offers(items, "copy paper 10 ream", "copy paper 10 ream", {"walmart"}, skipped)
+        self.assertEqual(found["walmart"]["price"], 39.99)
+        self.assertEqual(skipped, {"walmart": ["Pen+gear Kraft Cardstock Paper"]})
+
     def test_first_ranked_result_wins(self):
         found = L.pick_offers([item("Walmart", "$20"), item("Walmart", "$1")], "q", "q", {"walmart"})
         self.assertEqual(found["walmart"]["price"], 20.0)
@@ -173,6 +192,19 @@ class LookupFlowTests(unittest.TestCase):
             for rid in ("walmart", "target", "quill"):
                 self.assertEqual(res["rows"][rid]["status"], "not_found")
                 self.assertIn("manual_search_url", res["rows"][rid])
+                self.assertEqual(res["rows"][rid]["skipped_titles"], [])
+
+    def test_mismatch_triggers_store_search(self):
+        with TempEnv() as tmp:
+            t = FakeTransport([
+                (200, {"shopping": [item("Walmart", "$7.28", title="Kraft Cardstock Paper"),
+                                    item("Target", "$5", title="Copy Paper 10 Ream"),
+                                    item("Quill", "$40", title="Quill Copy Paper, 10 Reams")]}),
+                (200, {"shopping": [item("Walmart", "$45", title="Copy Paper 10 Ream Case")]}),
+            ])
+            res = make(tmp, t).lookup("copy paper 10 ream")
+            self.assertEqual([c["body"]["q"] for c in t.calls], ["copy paper 10 ream", "copy paper 10 ream Walmart"])
+            self.assertEqual(res["rows"]["walmart"]["price"], 45.0)
 
     def test_fallback_only_for_missing(self):
         with TempEnv() as tmp:

@@ -376,11 +376,41 @@ def offer_from_item(item: dict, retailer_id: str, search_label: str) -> dict:
     }
 
 
-def pick_offers(items, query: str, search_label: str, wanted: set[str]) -> dict[str, dict]:
+FILLER_WORDS = frozenset({
+    "the", "and", "for", "with", "pack", "packs", "count", "pcs", "piece", "pieces",
+    "box", "boxes", "case", "cases", "bulk", "each", "per", "set", "lot", "brand",
+})
+
+
+def _words(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z]+", text.lower()):
+        if len(w) >= 3 and w not in FILLER_WORDS:
+            out.add(w[:-1] if w.endswith("s") and len(w) > 3 else w)
+    return out
+
+
+def title_matches(query: str, title) -> bool:
+    """Keep a result only if its title has at least half of the search words.
+
+    Numbers and filler words are ignored. A query with no meaningful words
+    accepts any title."""
+    want = _words(query)
+    if not want:
+        return True
+    if not isinstance(title, str):
+        return False
+    have = _words(title)
+    return 2 * len(want & have) >= len(want)
+
+
+def pick_offers(items, query: str, search_label: str, wanted: set[str],
+                skipped: dict[str, list] | None = None) -> dict[str, dict]:
     """First (highest-ranked) usable result per wanted retailer.
 
     Results that map to Costco or Sam's Club are dropped here, whatever they
-    claim (e.g. membership_verified: true).
+    claim (e.g. membership_verified: true). Results whose title does not match
+    the search are dropped and, if `skipped` is given, listed there by store.
     """
     found: dict[str, dict] = {}
     if not isinstance(items, list):
@@ -397,6 +427,12 @@ def pick_offers(items, query: str, search_label: str, wanted: set[str]) -> dict[
             continue
         offer = offer_from_item(item, rid, search_label)
         if offer["price"] is None:
+            continue
+        if not title_matches(query, offer["title"]):
+            if skipped is not None and offer["title"]:
+                lst = skipped.setdefault(rid, [])
+                if offer["title"] not in lst and len(lst) < 3:
+                    lst.append(offer["title"])
             continue
         found[rid] = offer
     return found
@@ -514,6 +550,7 @@ class PriceLookup:
     def _run(self, q: str, key: str, manual: dict, cache_key: str) -> dict:
         offers: dict[str, dict] = {}
         searches: list[dict] = []
+        skipped: dict[str, list] = {}
         stopped: str | None = None
         wanted = set(cfg.LOOKUP_RETAILER_IDS)
 
@@ -535,7 +572,7 @@ class PriceLookup:
                     break
                 continue
             want_now = {target} if target else missing
-            for rid, offer in pick_offers(items, q, q, want_now & missing).items():
+            for rid, offer in pick_offers(items, q, q, want_now & missing, skipped).items():
                 offers[rid] = offer
 
         rows = {}
@@ -548,7 +585,8 @@ class PriceLookup:
                 rows[r.id] = {"status": "found", **offers[r.id]}
             else:
                 rows[r.id] = {"retailer": r.id, "status": "not_found",
-                              "manual_search_url": manual[r.id]}
+                              "manual_search_url": manual[r.id],
+                              "skipped_titles": skipped.get(r.id, [])}
 
         result = {"query": q, "rows": rows, "searches": searches,
                   "calls_made": sum(1 for s in searches if s["outcome"] not in

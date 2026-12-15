@@ -32,6 +32,7 @@
   }
   RETAILERS.forEach(r => { state[r.id] = blankRow(); });
   let serverStatus = null;
+  const skippedNote = {}; // per row, from the last lookup only; not saved
 
   // ---------- helpers ----------
   const num = v => {
@@ -125,7 +126,7 @@
     } else if (s.price !== null) add('entered by hand');
     if (s.price !== null && s.ship === null) add('shipping unknown', 'warn');
 
-    tr.querySelector('[data-title]').textContent = s.title ? s.title : '';
+    tr.querySelector('[data-title]').textContent = s.title ? s.title : (skippedNote[id] || '');
     tr.querySelector('[data-shiptext]').textContent = s.shipText ? s.shipText : '';
 
     const links = tr.querySelector('[data-links]'); links.textContent = '';
@@ -229,11 +230,13 @@
     return { ok: res.ok, status: res.status, data };
   }
 
-  async function loadStatus() {
+  async function loadStatus(keepMessage) {
     try {
       const r = await api('/api/status');
       serverStatus = r.ok ? r.data : null;
     } catch { serverStatus = null; }
+    // after a lookup, keep its summary unless lookup has just become unavailable
+    if (keepMessage && serverStatus && serverStatus.lookup_available) return;
     if (!serverStatus) setStatus('Server not reachable. You can still enter prices by hand.', true);
     else if (!serverStatus.lookup_available) setStatus(serverStatus.reason || 'Live lookup is off. Enter prices by hand.');
     else setStatus('Live lookup is on for Walmart, Target and Quill.');
@@ -244,7 +247,14 @@
     for (const r of RETAILERS) {
       const row = data.rows && data.rows[r.id];
       if (!row || r.membership) continue;               // membership rows are never filled
-      if (row.status !== 'found') continue;
+      if (row.status !== 'found') {
+        // a looked-up price from an earlier search would now be misleading
+        if (state[r.id].source === 'lookup') { state[r.id] = blankRow(); fillInputs(r.id); }
+        const skippedTitles = Array.isArray(row.skipped_titles) ? row.skipped_titles.filter(t => typeof t === 'string') : [];
+        skippedNote[r.id] = skippedTitles.length ? 'Skipped (didn\'t match your search): ' + skippedTitles.join('; ') : '';
+        continue;
+      }
+      skippedNote[r.id] = '';
       const s = state[r.id];
       Object.assign(s, blankRow(), {
         price: typeof row.price === 'number' ? row.price : null,
@@ -291,7 +301,7 @@
       setStatus('Lookup failed. Use the search links in each row.', true);
     } finally {
       $go.disabled = false;
-      loadStatus().then(() => {});
+      loadStatus(true).then(() => {});
     }
   }
 
@@ -340,7 +350,7 @@
   $q.addEventListener('input', () => { RETAILERS.forEach(r => drawMeta(r.id)); save(); });
   $norm.addEventListener('change', () => { compute(); save(); });
   $('clear').addEventListener('click', () => {
-    RETAILERS.forEach(r => { state[r.id] = blankRow(); fillInputs(r.id); drawMeta(r.id); });
+    RETAILERS.forEach(r => { state[r.id] = blankRow(); skippedNote[r.id] = ''; fillInputs(r.id); drawMeta(r.id); });
     compute(); save(); setStatus('');
   });
   $q.focus();
