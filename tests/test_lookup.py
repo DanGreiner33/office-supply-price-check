@@ -77,7 +77,12 @@ class ParsingTests(unittest.TestCase):
         # seen live on staging, 15 Dec 2026: thresholds are not free shipping
         self.assertIsNone(L.parse_shipping("Free delivery on $35+")[0])
         self.assertIsNone(L.parse_shipping("Free delivery on $100+")[0])
-        self.assertIsNone(L.parse_shipping("Free delivery by Thu")[0])
+        # a delivery date is not a condition (seen live: "Free delivery by Fri")
+        self.assertEqual(L.parse_shipping("Free delivery by Thu")[0], 0.0)
+        self.assertEqual(L.parse_shipping("Free delivery by Fri, Dec 19")[0], 0.0)
+        self.assertEqual(L.parse_shipping("Free delivery by Dec 19")[0], 0.0)
+        self.assertIsNone(L.parse_shipping("Free delivery by Fri on $35+")[0])
+        self.assertIsNone(L.parse_shipping("Free delivery by Fri with Walmart+")[0])
         self.assertIsNone(L.parse_shipping("$5.99 delivery on orders under $35")[0])
         self.assertEqual(L.parse_shipping("Free shipping")[0], 0.0)
         self.assertEqual(L.parse_shipping(None), (None, None))
@@ -184,6 +189,12 @@ class ParsingTests(unittest.TestCase):
     def test_quantities_and_count_hint(self):
         self.assertEqual(L.quantities("Copy Paper, 10 Reams, 5000 Sheets"), {"ream": 10, "sheet": 5000})
         self.assertEqual(L.quantities("Staples Copy Paper 500/Ream"), {})
+        # seen live on staging, 15 Dec 2026
+        self.assertEqual(L.quantities('TRU RED 8.5" x 11" Copy Paper, 20 lbs., 92 Brightness, '
+                                      '500 Sheets/Ream, 10 Reams/Carton (TR56958)'), {"ream": 10})
+        self.assertEqual(L.count_hint("copy paper 10 ream", "Copy Paper, 500 Sheets/Ream, 10 Reams/Carton"),
+                         {"value": 10, "unit": "ream"})
+        self.assertEqual(L.quantities("Copy Paper 5 Reams / Case"), {"ream": 5})
         self.assertEqual(L.quantities("BIC Pens, 60-Count"), {"count": 60})
         self.assertEqual(L.quantities("Sharpie Markers, Pack of 12"), {"pack": 12})
         self.assertEqual(L.quantities("Hefty Bags 13 Gallon, 90ct"), {"count": 90})

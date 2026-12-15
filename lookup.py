@@ -313,7 +313,9 @@ def parse_shipping(text) -> tuple[float | None, str | None]:
     low = raw.lower()
     # Free only when the text says nothing else: any amount, "+", threshold or
     # condition ("on $35+", "over $25", "with membership") means not known.
-    if re.fullmatch(r"free (delivery|shipping)\.?", low):
+    # "Free delivery by Fri" / "by Dec 18" is a date, not a condition.
+    _when = r"(?: by (?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:,? [a-z]{3,9} \d{1,2})?| by [a-z]{3,9} \d{1,2})?"
+    if re.fullmatch(rf"free (delivery|shipping){_when}\.?", low):
         return 0.0, raw
     m = re.fullmatch(r"\$\s*(\d{1,4}(?:\.\d{1,2})?)\s*(delivery|shipping)\.?", low)
     if m:
@@ -444,7 +446,10 @@ _UNIT_WORDS = {
 }
 _UNIT_RE = "|".join(sorted(_UNIT_WORDS, key=len, reverse=True))
 # "10 reams", "10-ream", "12ct"; but not "500/ream" (sheets per ream)
-_QTY_RE = re.compile(rf"(?<![\d./])(\d{{1,5}})\s*-?\s*({_UNIT_RE})\b(?!\s*/)")
+# "10 reams", "10-ream", "12ct", "10 Reams/Carton"; "500 Sheets/Ream" is per ream, skipped below
+_QTY_RE = re.compile(rf"(?<![\d./])(\d{{1,5}})\s*-?\s*({_UNIT_RE})\b(?:\s*/\s*([a-z]+))?")
+# What follows "/" when the number is the whole package ("10 Reams/Carton")
+_CONTAINERS = {"carton", "ctn", "case", "cs", "box", "bx", "pack", "pk", "pkg", "package"}
 _PACK_OF_RE = re.compile(r"\b(?:pack|box|case|set) of (\d{1,5})\b")
 
 
@@ -457,6 +462,8 @@ def quantities(text) -> dict[str, int]:
     for m in _QTY_RE.finditer(low):
         if low[max(0, m.start() - 1):m.start()] == "/":
             continue
+        if m.group(3) and m.group(3) not in _CONTAINERS:
+            continue          # "500 sheets/ream": per ream, not per package
         unit = _UNIT_WORDS[m.group(2)]
         n = int(m.group(1))
         if n > 0:

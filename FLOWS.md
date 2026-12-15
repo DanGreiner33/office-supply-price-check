@@ -35,7 +35,8 @@
    if it still has nothing. Costco and Sam's Club results are
    thrown away, even if they claim membership pricing.
 8. The page fills price, shipping (only when the text is exactly "Free delivery" or
-   "$X delivery"; anything with a threshold such as "Free delivery on $35+" stays unknown),
+   "$X delivery", optionally with a date such as "by Fri"; anything with a threshold such as
+   "Free delivery on $35+" stays unknown),
    the retailer link (only if it's an https URL on that retailer's domain), the Google
    listing link and the product title. Count and ounces are kept from what the person typed.
 
