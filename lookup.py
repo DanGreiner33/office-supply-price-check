@@ -1,0 +1,511 @@
+"""Live price lookup through Serper Google Shopping, with hard spend limits.
+
+Design rules (from the project handoff):
+- One general search, then bounded retailer-specific fallbacks for missing
+  stores in the order Quill, Target, Walmart. At most MAX_CALLS_PER_LOOKUP.
+- Credits are metered in a ledger on disk. If the ledger cannot be read or
+  written, lookups pause (fail closed). No automatic top-ups.
+- Costco and Sam's Club are never filled from provider results, whatever the
+  provider claims about membership.
+- Never invent quantity, ounces, product match, shipping or links. Unknown
+  stays unknown (None). Google listing URLs are kept as provenance, not as
+  retailer links.
+- The API key is only read from the environment and never returned or logged.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import logging
+import os
+import re
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections import OrderedDict, deque
+from pathlib import Path
+from typing import Callable
+from urllib.parse import urlsplit
+
+import provider_config as cfg
+
+log = logging.getLogger("price_lookup")
+
+# A transport takes (url, headers, json_body, timeout) and returns
+# (http_status, parsed_json_or_None). It may raise on network errors.
+Transport = Callable[[str, dict, dict, float], tuple]
+
+
+class LookupRefused(Exception):
+    """A lookup refused before any search was made."""
+
+    def __init__(self, code: str, message: str, http_status: int = 503):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.http_status = http_status
+
+
+# --------------------------------------------------------------------------
+# Transport
+# --------------------------------------------------------------------------
+
+def urllib_transport(url: str, headers: dict, body: dict, timeout: float) -> tuple:
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URL)
+            raw = resp.read(2_000_000)
+            status = resp.status
+    except urllib.error.HTTPError as e:
+        return e.code, None
+    try:
+        return status, json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return status, None
+
+
+# --------------------------------------------------------------------------
+# Credit ledger
+# --------------------------------------------------------------------------
+
+class CreditLedger:
+    """Counts searches spent, on disk, so limits survive restarts.
+
+    File shape: {"version": 1, "trial_used": int, "days": {"YYYY-MM-DD": int}}
+    A missing file is created fresh. A file that exists but cannot be parsed,
+    or any write failure, puts the ledger in the paused state until a person
+    fixes it.
+    """
+
+    def __init__(self, path: Path | None, clock: Callable[[], float] = time.time):
+        self.path = Path(path) if path else None
+        self._clock = clock
+        self._lock = threading.Lock()
+        self.paused_reason: str | None = None
+        self._data = None
+        self._load()
+
+    # -- persistence --
+    @staticmethod
+    def empty() -> dict:
+        return {"version": 1, "trial_used": 0, "days": {}}
+
+    def _load(self) -> None:
+        if self.path is None:
+            self.paused_reason = "No data volume configured; credit use cannot be recorded."
+            return
+        try:
+            if not self.path.exists():
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self._data = self.empty()
+                self._write(self._data)
+                return
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if not self._valid(data):
+                raise ValueError("ledger has an unexpected shape")
+            self._data = data
+        except Exception as e:  # noqa: BLE001 - any failure must fail closed
+            self._data = None
+            self.paused_reason = f"Credit ledger unreadable ({type(e).__name__}); lookups paused."
+
+    @staticmethod
+    def _valid(d) -> bool:
+        return (isinstance(d, dict) and d.get("version") == 1
+                and isinstance(d.get("trial_used"), int) and d["trial_used"] >= 0
+                and isinstance(d.get("days"), dict)
+                and all(isinstance(k, str) and isinstance(v, int) and v >= 0
+                        for k, v in d["days"].items()))
+
+    def _write(self, data: dict) -> None:
+        assert self.path is not None
+        fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), prefix=".ledger-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, sort_keys=True)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    # -- accounting --
+    def today(self) -> str:
+        return _dt.datetime.fromtimestamp(self._clock(), _dt.timezone.utc).date().isoformat()
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            if self._data is None:
+                return {"paused": True, "reason": self.paused_reason,
+                        "trial_used": None, "today_used": None}
+            return {
+                "paused": self.paused_reason is not None,
+                "reason": self.paused_reason,
+                "trial_used": self._data["trial_used"],
+                "trial_limit": cfg.TRIAL_LIMIT,
+                "reserve": cfg.REQUEST_RESERVE,
+                "trial_spendable_left": max(0, cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE - self._data["trial_used"]),
+                "today_used": self._data["days"].get(self.today(), 0),
+                "day_limit": cfg.DAY_LIMIT,
+            }
+
+    def check_can_spend(self) -> str | None:
+        """Return None if one more search is allowed, else a reason code."""
+        with self._lock:
+            if self._data is None or self.paused_reason:
+                return "metering_paused"
+            if self._data["trial_used"] + 1 > cfg.TRIAL_LIMIT - cfg.REQUEST_RESERVE:
+                return "trial_exhausted"
+            if self._data["days"].get(self.today(), 0) + 1 > cfg.DAY_LIMIT:
+                return "day_limit"
+            return None
+
+    def record_spend(self) -> bool:
+        """Record one search. Called BEFORE the request goes out, so a crash
+        or timeout never leaves a spent credit unrecorded. Returns False (and
+        pauses) if the write fails."""
+        with self._lock:
+            if self._data is None or self.paused_reason:
+                return False
+            new = json.loads(json.dumps(self._data))
+            new["trial_used"] += 1
+            day = self.today()
+            new["days"][day] = new["days"].get(day, 0) + 1
+            # keep the file small: last 60 days
+            for k in sorted(new["days"])[:-60]:
+                del new["days"][k]
+            try:
+                self._write(new)
+            except Exception as e:  # noqa: BLE001
+                self.paused_reason = f"Credit ledger write failed ({type(e).__name__}); lookups paused."
+                return False
+            self._data = new
+            return True
+
+    def pause(self, reason: str) -> None:
+        with self._lock:
+            self.paused_reason = reason
+
+
+# --------------------------------------------------------------------------
+# Rate limiter and cache
+# --------------------------------------------------------------------------
+
+class RateLimiter:
+    def __init__(self, per_minute: int, clock: Callable[[], float] = time.monotonic):
+        self.per_minute = per_minute
+        self._clock = clock
+        self._hits: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def try_acquire(self) -> bool:
+        with self._lock:
+            now = self._clock()
+            while self._hits and now - self._hits[0] >= 60:
+                self._hits.popleft()
+            if len(self._hits) >= self.per_minute:
+                return False
+            self._hits.append(now)
+            return True
+
+
+class TTLCache:
+    def __init__(self, ttl: float, max_entries: int, clock: Callable[[], float] = time.monotonic):
+        self.ttl, self.max_entries, self._clock = ttl, max_entries, clock
+        self._d: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: str):
+        with self._lock:
+            item = self._d.get(key)
+            if not item:
+                return None
+            ts, val = item
+            if self._clock() - ts > self.ttl:
+                del self._d[key]
+                return None
+            self._d.move_to_end(key)
+            return json.loads(json.dumps(val))
+
+    def put(self, key: str, val: dict) -> None:
+        with self._lock:
+            self._d[key] = (self._clock(), json.loads(json.dumps(val)))
+            self._d.move_to_end(key)
+            while len(self._d) > self.max_entries:
+                self._d.popitem(last=False)
+
+
+# --------------------------------------------------------------------------
+# Parsing provider results
+# --------------------------------------------------------------------------
+
+_PRICE_RE = re.compile(r"\$\s*(\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)")
+
+
+def parse_price(text) -> float | None:
+    if isinstance(text, (int, float)) and not isinstance(text, bool):
+        return round(float(text), 2) if text > 0 else None
+    if not isinstance(text, str):
+        return None
+    m = _PRICE_RE.search(text)
+    if not m:
+        return None
+    v = float(m.group(1).replace(",", ""))
+    return round(v, 2) if v > 0 else None
+
+
+def parse_shipping(text) -> tuple[float | None, str | None]:
+    """Only explicit statements count. Returns (amount_or_None, raw_text)."""
+    if not isinstance(text, str) or not text.strip():
+        return None, None
+    raw = text.strip()[:120]
+    low = raw.lower()
+    if re.search(r"\bfree (delivery|shipping)\b", low) and not re.search(
+            r"\b(over|orders?|min(imum)?|with|members?|\+|eligible|by)\b", low):
+        return 0.0, raw
+    m = re.search(r"\$\s*(\d{1,4}(?:\.\d{1,2})?)\s*(delivery|shipping)", low)
+    if m:
+        return round(float(m.group(1)), 2), raw
+    return None, raw
+
+
+def _host(url) -> str | None:
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if parts.scheme != "https" or not parts.hostname:
+        return None
+    return parts.hostname.lower()
+
+
+def host_matches(host: str | None, domains) -> bool:
+    return bool(host) and any(host == d or host.endswith("." + d) for d in domains)
+
+
+def classify_source(source) -> str | None:
+    if not isinstance(source, str):
+        return None
+    s = source.strip().lower()
+    s = re.sub(r"\s*-\s*.*$", "", s)  # "Walmart - Seller" -> "walmart"
+    for r in cfg.RETAILERS:
+        if s in r.source_names:
+            return r.id
+    return None
+
+
+def offer_from_item(item: dict, retailer_id: str, search_label: str) -> dict:
+    r = cfg.RETAILERS_BY_ID[retailer_id]
+    link = item.get("link") if isinstance(item.get("link"), str) else None
+    host = _host(link)
+    retailer_link = link if host_matches(host, r.domains) else None
+    google_link = link if (link and not retailer_link and host and
+                           (host == "google.com" or host.endswith(".google.com"))) else None
+    ship_amt, ship_raw = parse_shipping(item.get("delivery"))
+    return {
+        "retailer": retailer_id,
+        "title": str(item.get("title") or "")[:200] or None,
+        "price": parse_price(item.get("price")),
+        "price_text": str(item.get("price"))[:40] if item.get("price") is not None else None,
+        "shipping": ship_amt,
+        "shipping_text": ship_raw,
+        "quantity": None,          # never inferred
+        "ounces": None,            # never inferred
+        "retailer_link": retailer_link,
+        "google_listing_link": google_link,
+        "link_status": "unchecked",
+        "match": "unverified",     # a person must confirm the variant
+        "source": "serper_google_shopping",
+        "search": search_label,
+        "provider_source_label": str(item.get("source") or "")[:60] or None,
+        "manual_search_url": r.manual_search_url(search_label),
+    }
+
+
+def pick_offers(items, query: str, search_label: str, wanted: set[str]) -> dict[str, dict]:
+    """First (highest-ranked) usable result per wanted retailer.
+
+    Results that map to Costco or Sam's Club are dropped here, whatever they
+    claim (e.g. membership_verified: true).
+    """
+    found: dict[str, dict] = {}
+    if not isinstance(items, list):
+        return found
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        rid = classify_source(item.get("source"))
+        if rid is None:
+            # fall back on the link host if the label is unrecognised
+            host = _host(item.get("link"))
+            rid = next((r.id for r in cfg.RETAILERS if host_matches(host, r.domains)), None)
+        if rid is None or rid in cfg.MEMBERSHIP_RETAILER_IDS or rid not in wanted or rid in found:
+            continue
+        offer = offer_from_item(item, rid, search_label)
+        if offer["price"] is None:
+            continue
+        found[rid] = offer
+    return found
+
+
+# --------------------------------------------------------------------------
+# The lookup service
+# --------------------------------------------------------------------------
+
+def normalize_query(q) -> str:
+    if not isinstance(q, str):
+        raise LookupRefused("bad_query", "Type an item to look up.", 400)
+    q = re.sub(r"\s+", " ", q).strip()
+    if not q:
+        raise LookupRefused("bad_query", "Type an item to look up.", 400)
+    if len(q) > 120:
+        raise LookupRefused("bad_query", "Keep the item under 120 characters.", 400)
+    return q
+
+
+class PriceLookup:
+    def __init__(self, *, ledger: CreditLedger, transport: Transport = urllib_transport,
+                 enabled: Callable[[], bool] = cfg.lookup_enabled,
+                 key: Callable[[], str | None] = cfg.api_key,
+                 rate: RateLimiter | None = None, cache: TTLCache | None = None):
+        self.ledger = ledger
+        self.transport = transport
+        self._enabled = enabled
+        self._key = key
+        self.rate = rate or RateLimiter(cfg.RATE_LIMIT_PER_MINUTE)
+        self.cache = cache or TTLCache(cfg.CACHE_TTL_SECONDS, cfg.CACHE_MAX_ENTRIES)
+        self._gate = threading.Lock()
+
+    def status(self) -> dict:
+        enabled = self._enabled()
+        has_key = self._key() is not None
+        ledger = self.ledger.snapshot()
+        available = enabled and has_key and not ledger["paused"]
+        if not enabled:
+            why = "Live lookup is turned off. Enter prices by hand."
+        elif not has_key:
+            why = "Live lookup has no provider key configured. Enter prices by hand."
+        elif ledger["paused"]:
+            why = ledger["reason"]
+        else:
+            why = None
+        return {"lookup_available": available, "reason": why, "credits": ledger,
+                "retailers": [{"id": r.id, "name": r.name, "lookup": r.lookup,
+                               "membership": r.membership, "note": r.note}
+                              for r in cfg.RETAILERS],
+                "max_calls_per_lookup": cfg.MAX_CALLS_PER_LOOKUP}
+
+    def lookup(self, raw_query) -> dict:
+        q = normalize_query(raw_query)
+        manual = {r.id: r.manual_search_url(q) for r in cfg.RETAILERS}
+
+        if not self._enabled():
+            raise LookupRefused("disabled", "Live lookup is turned off. Enter prices by hand.", 503)
+        key = self._key()
+        if not key:
+            raise LookupRefused("no_key", "Live lookup has no provider key configured.", 503)
+
+        cache_key = q.lower()
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            cached["cached"] = True
+            cached["calls_made"] = 0
+            return cached
+
+        if not self._gate.acquire(blocking=False):
+            raise LookupRefused("busy", "Another lookup is running. Try again in a moment.", 429)
+        try:
+            return self._run(q, key, manual, cache_key)
+        finally:
+            self._gate.release()
+
+    def _search(self, key: str, query: str) -> tuple[str, list | None]:
+        """One metered search. Returns (outcome, items)."""
+        reason = self.ledger.check_can_spend()
+        if reason:
+            return reason, None
+        if not self.rate.try_acquire():
+            return "rate_limited", None
+        if not self.ledger.record_spend():
+            return "metering_paused", None
+        headers = {"X-API-KEY": key, "Content-Type": "application/json"}
+        body = {"q": query, "gl": cfg.SERPER_GL, "hl": cfg.SERPER_HL}
+        try:
+            status, data = self.transport(cfg.SERPER_URL, headers, body, cfg.REQUEST_TIMEOUT_SECONDS)
+        except Exception as e:  # noqa: BLE001
+            log.warning("provider request failed: %s", type(e).__name__)
+            return "provider_error", None
+        if status in (401, 403):
+            self.ledger.pause("Provider rejected the key; lookups paused until a person checks it.")
+            return "provider_auth", None
+        if status == 429 or status == 402:
+            self.ledger.pause("Provider reports no credits or rate limit; lookups paused.")
+            return "provider_quota", None
+        if status != 200 or not isinstance(data, dict):
+            log.warning("provider returned status %s", status)
+            return "provider_error", None
+        credits = data.get("credits")
+        if credits is not None and not isinstance(credits, (int, float)):
+            self.ledger.pause("Provider credit report unreadable; lookups paused.")
+            return "metering_paused", None
+        if isinstance(credits, (int, float)) and credits > 1:
+            # One search must cost one credit. Anything else breaks our metering.
+            self.ledger.pause(f"Provider charged {credits} credits for one search; lookups paused.")
+        return "ok", data.get("shopping")
+
+    def _run(self, q: str, key: str, manual: dict, cache_key: str) -> dict:
+        offers: dict[str, dict] = {}
+        searches: list[dict] = []
+        stopped: str | None = None
+        wanted = set(cfg.LOOKUP_RETAILER_IDS)
+
+        plan = [(q, None)] + [(f"{q} {cfg.RETAILERS_BY_ID[rid].name}", rid) for rid in cfg.FALLBACK_ORDER]
+        for search_query, target in plan:
+            if len(searches) >= cfg.MAX_CALLS_PER_LOOKUP:
+                break
+            missing = wanted - set(offers)
+            if not missing:
+                break
+            if target is not None and target not in missing:
+                continue
+            outcome, items = self._search(key, search_query)
+            searches.append({"query": search_query, "for": target or "all", "outcome": outcome})
+            if outcome != "ok":
+                if outcome in ("metering_paused", "trial_exhausted", "day_limit", "rate_limited",
+                               "provider_auth", "provider_quota"):
+                    stopped = outcome
+                    break
+                continue
+            want_now = {target} if target else missing
+            for rid, offer in pick_offers(items, q, q, want_now & missing).items():
+                offers[rid] = offer
+
+        rows = {}
+        for r in cfg.RETAILERS:
+            if r.membership:
+                rows[r.id] = {"retailer": r.id, "status": "manual_only",
+                              "note": "Membership retailer. Enter the member price yourself.",
+                              "manual_search_url": manual[r.id]}
+            elif r.id in offers:
+                rows[r.id] = {"status": "found", **offers[r.id]}
+            else:
+                rows[r.id] = {"retailer": r.id, "status": "not_found",
+                              "manual_search_url": manual[r.id]}
+
+        result = {"query": q, "rows": rows, "searches": searches,
+                  "calls_made": sum(1 for s in searches if s["outcome"] not in
+                                    ("metering_paused", "trial_exhausted", "day_limit", "rate_limited")),
+                  "stopped": stopped, "cached": False,
+                  "credits": self.ledger.snapshot()}
+        if not stopped and any(s["outcome"] == "ok" for s in searches):
+            self.cache.put(cache_key, result)
+        return result

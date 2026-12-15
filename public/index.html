@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Supply Price Check</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Office supply price check</h1>
+  <p class="sub">Type an item and press Go. Every field can be edited. Anything not known shows as unknown.</p>
+
+  <form class="bar" id="form" autocomplete="off">
+    <input type="text" id="q" placeholder="e.g. copy paper 10 ream, Cheetos 50 count" maxlength="120" aria-label="Item">
+    <button type="submit" class="go" id="go">Go</button>
+    <select id="norm" aria-label="How to compare">
+      <option value="unit">Per unit</option>
+      <option value="oz">Per ounce</option>
+      <option value="pack">Per pack</option>
+    </select>
+    <button type="button" id="clear">Clear</button>
+  </form>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Retailer</th>
+        <th class="n">Price</th>
+        <th class="n">Count</th>
+        <th class="n">Oz each</th>
+        <th class="n">Shipping</th>
+        <th class="n">Total</th>
+        <th class="n" id="unitHead">Per unit</th>
+        <th>Product link</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+
+  <section id="result" class="empty">Enter at least one price to see a ranking.</section>
+
+  <footer>
+    <p>Green marks the lowest calculated price. It does not mean the link, product or variant has been checked.</p>
+    <p>Looked-up prices come from Google Shopping and may be a different size or variant. Count and ounces are never guessed: enter them from the listing.</p>
+    <p>Costco and Sam&rsquo;s Club use member pricing and are entered by hand.</p>
+    <p><a href="/legacy/">Legacy version</a> (the original manual-entry tool).</p>
+  </footer>
+</main>
+</body>
+</html>

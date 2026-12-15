@@ -1,4 +1,8 @@
 *
 !Dockerfile
-!Caddyfile
-!index.html
+!provider_config.py
+!lookup.py
+!server.py
+!railway_app.py
+!railway_start.py
+!public/
