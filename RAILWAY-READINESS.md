@@ -1,13 +1,15 @@
 # Railway readiness
 
-Status: **staging is live, production is unchanged.**
+Status: **production runs the new app with live lookup on. Staging is live with lookup off.**
 
-- **Production:** Railway project "Office Supply Price Check", deploys `main`. It still runs
-  the old Caddy static app at https://office-supply-price-check-production.up.railway.app.
-  Merging this branch into `main` would replace it.
+- **Production:** Railway project "Office Supply Price Check", deploys `main`, at
+  https://office-supply-price-check-production.up.railway.app. The new app went live on
+  15 Dec 2026 when pull request #1 was merged (`ef6ba12`). The old Caddy app is retired; its
+  page is kept at `/legacy/`.
 - **Staging:** Railway project `price-check-staging`, environment `staging`, service
   `price-check`. Deploys branch `claude/magical-gates-l7us4k` on every push, at
-  https://price-check-staging.up.railway.app. Live lookup is off.
+  https://price-check-staging.up.railway.app. Live lookup is off; its Serper key is still
+  saved, so it can be switched back on with `PRICE_LOOKUP_ENABLED=1`.
 
 ## Checked in a cloud dev container (15 Dec 2026)
 
@@ -43,6 +45,40 @@ Status: **staging is live, production is unchanged.**
 - Fourth live lookup: Quill showed legal-size (8.5 x 14) paper for a search with no size.
   Added size detection, quantity matching, best-match picking and count suggestions.
 
+- Later staging changes (at the user's request): the table now shows only Retailer, Price
+  and a larger "Search <store>" link; count, ounces, shipping, totals, per-unit prices,
+  pasted links, Google listing links and Check link were removed from the page.
+
+## Production launch (15 Dec 2026)
+
+1. Claude staged a 500 MB volume `price-check-data` at `/data` and the variables
+   `PRICE_CHECK_ORIGIN`, `PORT=8080` and `PRICE_LOOKUP_ENABLED=0` on the production service.
+2. The user added `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD` and `SERPER_API_KEY`, and
+   applied the staged changes. The old app restarted with them unchanged.
+3. Claude opened pull request #1 into `main`; the user merged it. The deploy of `ef6ba12`
+   succeeded: volume ready, running as UID 10001, listening on port 8080.
+4. Checked: `/healthz` 200 without a login; `/`, `/legacy/`, `/api/status` and `/app.js` 401
+   without one; CSP, HSTS and `X-Frame-Options: DENY` present.
+5. Claude set `PRICE_LOOKUP_ENABLED=1` on production and `0` on staging. The user logged in
+   and confirmed a live lookup works.
+
+The credit-budget setting was skipped by decision. Production's credit count started at 0,
+but staging had already spent part of the shared Serper balance, so production may think it
+has more credits than Serper does. If Serper runs out first it refuses the search and the
+app pauses lookups (fail closed); the search links still work.
+
+## Production setup (as built)
+
+| Item | Value |
+|---|---|
+| Volume | `price-check-data`, 500 MB, mounted at `/data` |
+| Domain | `office-supply-price-check-production.up.railway.app`, port 8080 |
+| Variables set by Claude | `PRICE_CHECK_ORIGIN`, `PORT=8080`, `PRICE_LOOKUP_ENABLED=1` |
+| Variables set by the user | `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD`, `SERPER_API_KEY` |
+| Replicas | 1 (from `railway.json`) |
+
+Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge on `main`.
+
 ## Staging setup (as built)
 
 | Item | Value |
@@ -50,7 +86,7 @@ Status: **staging is live, production is unchanged.**
 | Volume | `price-check-data`, 500 MB, mounted at `/data` |
 | Domain | `price-check-staging.up.railway.app`, port 8080 |
 | Variables set by Claude | `PRICE_CHECK_ORIGIN`, `PRICE_LOOKUP_ENABLED=0`, `PORT=8080` |
-| Variables set by the user | `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD` |
+| Variables set by the user | `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD`, `SERPER_API_KEY` |
 | Replicas | 1 (from `railway.json`) |
 
 ## Variables (names only, values set in Railway)
@@ -66,15 +102,12 @@ Status: **staging is live, production is unchanged.**
 
 ## Next steps (each needs the user's go-ahead)
 
-1. **Live lookup on staging:** the user enters `SERPER_API_KEY` in Railway, sets
-   `PRICE_LOOKUP_ENABLED=1`, and runs one or two test lookups while watching the credit counts
-   in `/api/status`. Each search costs 2 credits and a lookup makes up to 4 searches, so a
-   lookup costs 2 to 8 of the 200 trial credits. Lookups stop at 190.
-2. **Replace production:** give the production service a volume and the variables above,
-   then merge this branch into `main`. Check that saved data still loads at `/legacy/`.
+1. Watch production's credit use in `/api/status` against the real balance on serper.dev.
+2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
+3. Costco and Sam's Club member prices stay manual. The ordering agent is not started.
 
 ## Not built (by decision)
 
-- SSO. Staging uses the shared password; production does not have the new app yet.
+- SSO. Both sites use a shared password.
 - Real Costco or Sam's Club member login. These rows stay manual.
 - An ordering agent.
