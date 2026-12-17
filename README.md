@@ -18,6 +18,8 @@ Retailers: Walmart, Target, Costco, Sam's Club, Quill.
 - **Orders:** request an order from the lowest price, approve it (within optional per-order and
   monthly limits), then mark it ordered and received. The app never buys anything; people
   place orders on the stores' own sites.
+- **Checkout help:** an approved order can be copied as a checkout request for Claude in Chrome,
+  which fills the cart in your own browser and stops before payment. See `CHECKOUT-HELPER.md`.
 
 The original manual-entry tool is kept at **`/legacy/`**, unchanged apart from a one-line
 "legacy" note, so data saved in the browser (key `osc-v2`) still loads. The new page saves

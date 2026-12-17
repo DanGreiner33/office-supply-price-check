@@ -85,3 +85,4 @@ footer p { margin:0 0 6px; }
 .st.approved { background:var(--warn-bg); color:var(--warn-text); }
 .st.ordered, .st.received { background:var(--win-bg); color:var(--win-text); }
 .st.cancelled { background:var(--bad-bg); color:var(--bad-text); }
+.copybox { display:block; width:100%; margin-top:6px; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; }
