@@ -83,3 +83,27 @@ price.
   file that can't be read, makes member prices unavailable; an unreadable file is never
   overwritten. Typed prices still work on the page; they just aren't shared.
 
+## Orders (requests and approvals)
+
+Nothing is bought by the app. It keeps a shared list of order requests; people place the
+orders on the stores' own sites.
+
+1. With a price on the page, the lowest-price box has **Request order from <store>**. The
+   person enters a quantity and an optional note. Their name comes from the "Your name" box
+   next to Orders (remembered in that browser). The item is the search-box text.
+2. Status moves requested → approved → ordered → received; requested or approved orders can be
+   cancelled. Every step records who (the typed name) and when.
+3. **Approve** is refused when the order total is above `ORDER_LIMIT_PER_ORDER`, or when it would
+   bring this calendar month's (UTC) spend above `ORDER_LIMIT_MONTHLY`. Month spend counts
+   approved, ordered and received orders approved this month, using the final total if one
+   was entered. Both limits are Railway variables in dollars; blank means no limit.
+4. An approved order shows a store search link. After placing the order on the store's site,
+   someone clicks **Mark ordered** and can enter the final total paid.
+5. Everyone shares one login, so names are typed, not verified. Anyone can approve any order,
+   including their own.
+
+`GET /api/orders`, `POST /api/orders` (create) and `POST /api/orders/update`
+`{"id", "action": "approve"|"ordered"|"received"|"cancel", "by", "final_total"?}`. Stored in
+`<volume>/office-price-check/orders.json` (at most 5000 orders); an unreadable file is never
+overwritten.
+

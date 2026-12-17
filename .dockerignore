@@ -3,6 +3,7 @@
 !provider_config.py
 !lookup.py
 !member_prices.py
+!orders.py
 !server.py
 !railway_app.py
 !railway_start.py

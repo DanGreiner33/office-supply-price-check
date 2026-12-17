@@ -111,6 +111,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 | `PRICE_CHECK_ORIGIN` | the service's public https origin, exactly |
 | `PRICE_LOOKUP_ENABLED` | `0` until lookup is approved, then `1` |
 | `SERPER_API_KEY` | entered by the user directly in Railway. Never in chat, git or logs |
+| `ORDER_LIMIT_PER_ORDER` | optional, dollars; an order above it can't be approved. Blank = no limit |
+| `ORDER_LIMIT_MONTHLY` | optional, dollars; approvals stop above it for the month. Blank = no limit |
 | `PORT`, `RAILWAY_VOLUME_MOUNT_PATH` | injected by Railway |
 
 ## Next steps (each needs the user's go-ahead)
