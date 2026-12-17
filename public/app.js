@@ -234,6 +234,52 @@
     return wrap;
   }
 
+  // ---------- checkout help (Phase 2): text for Claude in Chrome; nothing is bought here ----------
+  const PRICE_TOLERANCE = 0.10;   // stop if the cart is more than 10% over the approved total
+
+  function checkoutText(o, r) {
+    const cap = Math.round(o.total * (1 + PRICE_TOLERANCE) * 100) / 100;
+    return [
+      'Checkout request from Office Supply Price Check',
+      '',
+      `Order #${o.id}, approved by ${o.approved_by || 'unknown'}`,
+      `Store: ${r.name} (only use ${r.domains.join(', ')})`,
+      `Item: ${o.item}`,
+      `Quantity: ${o.quantity}`,
+      `Approved total: ${money(o.total)} (${money(o.price)} each, before shipping and tax)`,
+      `Stop and ask me if the item subtotal is above ${money(cap)} (${Math.round(PRICE_TOLERANCE * 100)}% over).`,
+      '',
+      'Please fill my cart and stop before payment:',
+      `1. Open ${r.name} in a new tab. Search for the item and pick the listing that best matches it and the approved price.`,
+      `2. Add exactly ${o.quantity} to the cart, then open the cart or checkout page.`,
+      '3. Tell me what is in the cart: product name, size or pack, quantity, item subtotal, shipping, tax and total.',
+      '4. Stop there. I will review the cart and place the order myself.',
+      '',
+      'Rules:',
+      '- Never click Place order, Buy now, Submit, Pay or anything that completes the purchase.',
+      '- Never type a password, card number, security code or one-time code. If the store asks me to sign in, solve a CAPTCHA or verify, stop and hand over to me.',
+      '- Stay on the store site named above. Do not change the delivery address or payment method.',
+      '- If the item, size, pack or quantity looks different from this request, or the store offers a substitute, stop and ask me.',
+      '- If the cart already has other items, tell me before changing anything.',
+    ].join('\n');
+  }
+
+  async function copyCheckout(o, r) {
+    const text = checkoutText(o, r);
+    try {
+      await navigator.clipboard.writeText(text);
+      ordMsg(`Checkout request for order #${o.id} copied. Paste it into Claude in Chrome.`);
+    } catch {
+      // clipboard blocked: show the text so it can be copied by hand
+      const box = el('textarea', { class: 'copybox', readOnly: true, rows: 12, 'aria-label': 'Checkout request' });
+      box.value = text;
+      $ordStatus.textContent = 'Copy blocked by the browser. Select the text below and copy it:';
+      $ordStatus.className = 'status warn';
+      $ordStatus.append(box);
+      box.focus(); box.select();
+    }
+  }
+
   async function act(o, action) {
     const by = $who.value.trim();
     if (!by) { ordMsg('Type your name next to Orders first.', true); $who.focus(); return; }
@@ -273,6 +319,12 @@
       if (o.status === 'approved') {
         if (r) acts.append(el('a', { href: r.search(encodeURIComponent(o.item)), target: '_blank',
                                      rel: 'noopener noreferrer', text: 'Search ' + r.name + ' →' }));
+        if (r) {
+          const c = el('button', { type: 'button', class: 'small', text: 'Copy checkout request',
+                                   title: 'Copies this order and the checkout rules, to paste into Claude in Chrome' });
+          c.addEventListener('click', () => copyCheckout(o, r));
+          acts.append(c);
+        }
         btn('Mark ordered', 'ordered'); btn('Cancel', 'cancel');
       }
       if (o.status === 'ordered') btn('Mark received', 'received');
