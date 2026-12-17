@@ -1,7 +1,7 @@
 # Railway readiness
 
-Status: **production runs the new app with live lookup and shared member prices. Staging is
-live with lookup off.**
+Status: **production runs the new app with live lookup, shared member prices and order
+requests (limits $250 per order, $1,000 a month). Staging is live with lookup off.**
 
 - **Production:** Railway project "Office Supply Price Check", deploys `main`, at
   https://office-supply-price-check-production.up.railway.app. The new app went live on
@@ -80,13 +80,29 @@ app pauses lookups (fail closed); the search links still work.
   ready, UID 10001, lookup on). `/healthz` 200; `/` and `/api/member-prices` 401 without a
   login. No new Railway resources or variables were needed.
 
+## Order requests (17 Dec 2026)
+
+- Phase 1 of the ordering agent, built on staging (`0d38529`): request an order from the
+  lowest price; approve, mark ordered (with the final total) and received; cancel. Stored in
+  `<volume>/office-price-check/orders.json`. The app never buys anything and holds no store
+  logins or card details. Names are typed, not verified (one shared login).
+- Checked: 102 offline tests; a two-browser test locally with limits of $150 / $200 (an
+  over-limit approval was refused, another went through to received); staging deploy
+  succeeded.
+- Production: pull request #5 merged by the user; the deploy of `a82e2a8` succeeded.
+  `/healthz` 200; `/`, `/api/orders` and `/api/member-prices` 401 without a login. The deploy
+  log could not be read this time (Railway's log tool was unavailable in this session).
+- The user chose limits of $250 per order and $1,000 a month; Claude set
+  `ORDER_LIMIT_PER_ORDER=250` and `ORDER_LIMIT_MONTHLY=1000` on production. The redeploy
+  succeeded and `/healthz` returns 200. Staging has no order limits.
+
 ## Production setup (as built)
 
 | Item | Value |
 |---|---|
 | Volume | `price-check-data`, 500 MB, mounted at `/data` |
 | Domain | `office-supply-price-check-production.up.railway.app`, port 8080 |
-| Variables set by Claude | `PRICE_CHECK_ORIGIN`, `PORT=8080`, `PRICE_LOOKUP_ENABLED=1` |
+| Variables set by Claude | `PRICE_CHECK_ORIGIN`, `PORT=8080`, `PRICE_LOOKUP_ENABLED=1`, `ORDER_LIMIT_PER_ORDER=250`, `ORDER_LIMIT_MONTHLY=1000` |
 | Variables set by the user | `PRICE_CHECK_USERNAME`, `PRICE_CHECK_PASSWORD`, `SERPER_API_KEY` |
 | Replicas | 1 (from `railway.json`) |
 
@@ -120,10 +136,12 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 1. Watch production's credit use in `/api/status` against the real balance on serper.dev.
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
-   wording for the same item) is not built. The ordering agent is not started.
+   wording for the same item) is not built.
+4. Ordering agent Phase 2 (help with checkout in the user's own browser, stopping before the
+   final click) and Phase 3 (store business-account integrations) are not started.
 
 ## Not built (by decision)
 
 - SSO. Both sites use a shared password.
 - Real Costco or Sam's Club member login. These rows stay manual.
-- An ordering agent.
+- Automatic ordering. The app records order requests and approvals; people place orders.
