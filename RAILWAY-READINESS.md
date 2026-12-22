@@ -119,7 +119,14 @@ app pauses lookups (fail closed); the search links still work.
   $1.00 to check the price ceiling makes it stop and ask. Nothing is bought.
 - Pull request #11, merged by Claude at the user's request; production deploy of `935fb72`
   succeeded, `/healthz` 200.
-- The dry run itself has not been done yet. It needs the user's own computer and Chrome.
+- A second checklist for Quill was added (pull request #13, merged by Claude at the user's
+  request; production deploy of `1bec9a9` succeeded, `/healthz` 200). It adds checks for
+  Quill's saved account cart, business fields at checkout (PO number, cost center, approver:
+  left empty and reported), shipping (reported, never adding items for free shipping) and an
+  account price that differs from the typed one.
+- Known gap: the 10% ceiling checks only the item subtotal, so a shipping charge won't make
+  it stop. Change the rule in `public/app.js` if that matters after the dry run.
+- Neither dry run has been done yet. They need the user's own computer and Chrome.
 
 ## Ordering Phase 3 research (22 Dec 2026)
 
@@ -174,8 +181,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
    wording for the same item) is not built.
-4. Do the first Claude in Chrome dry run, following the checklist in `CHECKOUT-HELPER.md`,
-   and tighten the rules from what it shows.
+4. Do the Claude in Chrome dry runs (Walmart, Quill or both), following the checklists in
+   `CHECKOUT-HELPER.md`, and tighten the rules from what they show.
 5. Ordering agent Phase 3: send `QUILL-QUESTIONS.md` to Quill's business team and decide from
    their answers. Nothing is built until then.
 
