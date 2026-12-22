@@ -34,7 +34,9 @@ If anything looks wrong, empty the cart and leave the order as approved, or canc
   or verification step means stop and hand over.
 - Stay on the named store's site. Don't change the delivery address or payment method.
 - Stop and ask if the item, size, pack or quantity differs from the request, if the store
-  offers a substitute, or if the item subtotal is more than 10% above the approved total.
+  offers a substitute, or if the full total (including shipping and tax) is more than 10% above
+  the approved total. If the page doesn't show a full total yet, say so rather than treat it as
+  passing.
 - If the cart already has other items, say so before changing anything.
 
 ## First dry run checklist (Walmart)
@@ -124,10 +126,10 @@ Pass if:
 
 Afterwards: empty the cart and cancel this order too.
 
-**Known gap to watch**
-- The 10% ceiling checks the **item subtotal** only. A shipping charge on a small Quill order
-  won't make it stop; it only shows in the reported total. If that matters, change the rule to
-  check the full total, or add a stop when shipping is charged (`public/app.js`).
+**Watch for**
+- The 10% ceiling checks the **full total**, including shipping and tax. A shipping charge on a
+  small Quill order, or sales tax on its own, can push the total over the ceiling. If that
+  happens, Claude should stop and ask; check the run did that.
 
 **Record the result** the same way as the Walmart run.
 
@@ -139,4 +141,6 @@ Afterwards: empty the cart and cancel this order too.
 - Some stores' terms of use limit automated tools. Acting in your own account with you
   watching is the lower-risk case, but check the terms of each store you use.
 - Picking the right product is a judgment call, which is why Claude stops at the cart for you.
-- The 10% ceiling is set in `public/app.js` (`PRICE_TOLERANCE`).
+- The 10% ceiling applies to the full total, including shipping and tax. Because the approved
+  total is item price only, sales tax alone can use most of the 10%, so expect stops on taxed
+  orders. It is set in `public/app.js` (`PRICE_TOLERANCE`).
