@@ -110,7 +110,7 @@ overwritten.
 ## Checkout help (ordering Phase 2)
 
 An approved order has **Copy checkout request**. It copies plain text: order number, approver,
-store and its domain, item, quantity, approved total, a ceiling 10% above it, the steps (fill
+store and its domain, item, quantity, approved total, a ceiling 10% above it (checked against the full total, including shipping and tax), the steps (fill
 the cart, report it, stop) and the rules (never complete the purchase, never type passwords,
 card numbers or codes, stay on the store's site, stop on any mismatch). If the browser blocks
 the clipboard, the text is shown to copy by hand. The person pastes it into Claude in Chrome

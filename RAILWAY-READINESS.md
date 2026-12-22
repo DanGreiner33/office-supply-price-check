@@ -124,8 +124,9 @@ app pauses lookups (fail closed); the search links still work.
   Quill's saved account cart, business fields at checkout (PO number, cost center, approver:
   left empty and reported), shipping (reported, never adding items for free shipping) and an
   account price that differs from the typed one.
-- Known gap: the 10% ceiling checks only the item subtotal, so a shipping charge won't make
-  it stop. Change the rule in `public/app.js` if that matters after the dry run.
+- The 10% ceiling now checks the full total, including shipping and tax, at the user's
+  request (22 Dec 2026). Because the approved total is item price only, sales tax alone can use
+  most of the 10%, so stops on taxed orders are expected.
 - Neither dry run has been done yet. They need the user's own computer and Chrome.
 
 ## Ordering Phase 3 research (22 Dec 2026)

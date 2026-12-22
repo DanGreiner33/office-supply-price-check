@@ -235,7 +235,7 @@
   }
 
   // ---------- checkout help (Phase 2): text for Claude in Chrome; nothing is bought here ----------
-  const PRICE_TOLERANCE = 0.10;   // stop if the cart is more than 10% over the approved total
+  const PRICE_TOLERANCE = 0.10;   // stop if the full cart total (incl. shipping and tax) is more than 10% over the approved total
 
   function checkoutText(o, r) {
     const cap = Math.round(o.total * (1 + PRICE_TOLERANCE) * 100) / 100;
@@ -247,7 +247,7 @@
       `Item: ${o.item}`,
       `Quantity: ${o.quantity}`,
       `Approved total: ${money(o.total)} (${money(o.price)} each, before shipping and tax)`,
-      `Stop and ask me if the item subtotal is above ${money(cap)} (${Math.round(PRICE_TOLERANCE * 100)}% over).`,
+      `Stop and ask me if the full total, including shipping and tax, is above ${money(cap)} (${Math.round(PRICE_TOLERANCE * 100)}% over the approved total). If the page does not show a full total yet, say so; do not treat that as passing.`,
       '',
       'Please fill my cart and stop before payment:',
       `1. Open ${r.name} in a new tab. Search for the item and pick the listing that best matches it and the approved price.`,
