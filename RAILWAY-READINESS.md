@@ -112,6 +112,18 @@ app pauses lookups (fail closed); the search links still work.
   succeeded; `/healthz` 200, `/` 401 without a login.
 - Not yet tried end to end with Claude in Chrome on a real store.
 
+## Ordering Phase 3 research (22 Dec 2026)
+
+- Phase 3 would send approved orders straight to a store through a business-account connection
+  (punchout, electronic purchase orders or an API). Nothing is built.
+- Public research found no documentation that Quill, Walmart, Target, Costco or Sam's Club
+  offers such a connection to business customers. One third-party vendor note (about 18 months
+  old) says Costco, Walmart and Sam's Club don't support punchout. Stores that do offer punchout
+  usually connect only to established purchasing systems such as Coupa or SAP Ariba.
+- Decision: don't build Phase 3 yet. Ask Quill first. `QUILL-QUESTIONS.md` has the message
+  (pull request #9, merged by Claude at the user's request; production deploy of `92db8b8`
+  succeeded, `/healthz` 200).
+
 ## Production setup (as built)
 
 | Item | Value |
@@ -154,7 +166,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
    wording for the same item) is not built.
 4. Do a first Claude in Chrome dry run with a cheap item, stopping at the cart.
-5. Ordering agent Phase 3 (store business-account integrations) is not started.
+5. Ordering agent Phase 3: send `QUILL-QUESTIONS.md` to Quill's business team and decide from
+   their answers. Nothing is built until then.
 
 ## Not built (by decision)
 
