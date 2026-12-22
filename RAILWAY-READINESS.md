@@ -1,7 +1,8 @@
 # Railway readiness
 
-Status: **production runs the new app with live lookup, shared member prices and order
-requests (limits $250 per order, $1,000 a month). Staging is live with lookup off.**
+Status: **production runs the new app with live lookup, shared member prices, order
+requests (limits $250 per order, $1,000 a month) and checkout requests for Claude in Chrome.
+Staging is live with lookup off.**
 
 - **Production:** Railway project "Office Supply Price Check", deploys `main`, at
   https://office-supply-price-check-production.up.railway.app. The new app went live on
@@ -96,6 +97,21 @@ app pauses lookups (fail closed); the search links still work.
   `ORDER_LIMIT_PER_ORDER=250` and `ORDER_LIMIT_MONTHLY=1000` on production. The redeploy
   succeeded and `/healthz` returns 200. Staging has no order limits.
 
+## Checkout requests, ordering Phase 2 (17 Dec 2026)
+
+- Built on staging (`930d98b`): approved orders get **Copy checkout request**, which copies the
+  order, a ceiling 10% above the approved total, the steps and the rules, to paste into
+  Claude in Chrome on the user's own computer. Claude fills the cart and stops; the user
+  places the order. `CHECKOUT-HELPER.md` has the steps, rules and limits. Page and docs only;
+  no server changes.
+- Checked: 102 offline tests; a local browser test of request, approve and copy (the copied
+  text had the right details and a $129.67 ceiling for a $117.88 order); staging deploy
+  succeeded.
+- Production: pull request #7. Two merge attempts in the GitHub page did not go through; at
+  the user's request Claude merged it through the GitHub API. The deploy of `165f9f0`
+  succeeded; `/healthz` 200, `/` 401 without a login.
+- Not yet tried end to end with Claude in Chrome on a real store.
+
 ## Production setup (as built)
 
 | Item | Value |
@@ -137,8 +153,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
    wording for the same item) is not built.
-4. Ordering agent Phase 2 (help with checkout in the user's own browser, stopping before the
-   final click) and Phase 3 (store business-account integrations) are not started.
+4. Do a first Claude in Chrome dry run with a cheap item, stopping at the cart.
+5. Ordering agent Phase 3 (store business-account integrations) is not started.
 
 ## Not built (by decision)
 
