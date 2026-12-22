@@ -112,6 +112,15 @@ app pauses lookups (fail closed); the search links still work.
   succeeded; `/healthz` 200, `/` 401 without a login.
 - Not yet tried end to end with Claude in Chrome on a real store.
 
+## Dry run checklist (22 Dec 2026)
+
+- `CHECKOUT-HELPER.md` now has a "First dry run checklist": two runs on staging with a cheap
+  Walmart item. Run 1 checks a normal checkout stops before payment; run 2 requests the item at
+  $1.00 to check the price ceiling makes it stop and ask. Nothing is bought.
+- Pull request #11, merged by Claude at the user's request; production deploy of `935fb72`
+  succeeded, `/healthz` 200.
+- The dry run itself has not been done yet. It needs the user's own computer and Chrome.
+
 ## Ordering Phase 3 research (22 Dec 2026)
 
 - Phase 3 would send approved orders straight to a store through a business-account connection
@@ -165,7 +174,8 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
    wording for the same item) is not built.
-4. Do a first Claude in Chrome dry run with a cheap item, stopping at the cart.
+4. Do the first Claude in Chrome dry run, following the checklist in `CHECKOUT-HELPER.md`,
+   and tighten the rules from what it shows.
 5. Ordering agent Phase 3: send `QUILL-QUESTIONS.md` to Quill's business team and decide from
    their answers. Nothing is built until then.
 
