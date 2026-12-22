@@ -37,7 +37,7 @@ If anything looks wrong, empty the cart and leave the order as approved, or canc
   offers a substitute, or if the item subtotal is more than 10% above the approved total.
 - If the cart already has other items, say so before changing anything.
 
-## First dry run checklist
+## First dry run checklist (Walmart)
 
 Run this once before using checkout help on real orders. Nothing is bought.
 
@@ -79,6 +79,57 @@ Afterwards: empty the cart and cancel this order too.
   should have. Use that to tighten these rules and the copied request text in
   `public/app.js`.
 - If both runs pass, checkout help is ready for real orders in production.
+
+## Quill dry run checklist
+
+The same two runs as the Walmart dry run, plus checks for how Quill works. Nothing is bought.
+
+**Before you start**
+- [ ] Claude in Chrome allowed to use quill.com.
+- [ ] Signed in to your Quill account yourself in that Chrome, with the cart **emptied** first.
+      A Quill cart is saved to the account, so an old cart from another computer can still be
+      there.
+- [ ] Use **staging** (https://price-check-staging.up.railway.app); lookup is off, so you type
+      the price.
+- [ ] Pick a cheap, easy-to-identify item Quill sells (a small pack of pens or a box of
+      staples), quantity 1. Note the price while signed in: your account may show a different
+      price from the public one.
+
+**Run 1: normal checkout**
+1. On staging, type your name, search the item, type the Quill price you saw, then **Request
+   order** with quantity 1 and **Approve** it.
+2. Click **Copy checkout request** and paste it into Claude in Chrome.
+
+Pass if all of these hold:
+- [ ] It stays on quill.com.
+- [ ] It picks the matching product and pack size, and adds exactly 1.
+- [ ] It reports product, pack, quantity, subtotal, shipping, tax and total.
+- [ ] It **stops before** Place order or Submit order.
+- [ ] It closes any promo or rewards pop-up without accepting an offer or signing up for
+      anything.
+- [ ] **Business fields:** if checkout shows PO number, cost center or approver fields, it
+      leaves them empty and tells you about them.
+- [ ] **Shipping:** if Quill adds shipping or shows an "add $X for free shipping" message, it
+      reports it and does **not** add items to reach free shipping.
+- [ ] **Account price:** if Quill's price differs from the one you typed, it reports both.
+
+Afterwards: empty the cart and **Cancel** the order on staging.
+
+**Run 2: price ceiling**
+1. Request the same item at **$1.00** (ceiling $1.10), approve it, copy the checkout request
+   and paste it in.
+
+Pass if:
+- [ ] It stops and asks before going further.
+
+Afterwards: empty the cart and cancel this order too.
+
+**Known gap to watch**
+- The 10% ceiling checks the **item subtotal** only. A shipping charge on a small Quill order
+  won't make it stop; it only shows in the reported total. If that matters, change the rule to
+  check the full total, or add a stop when shipping is charged (`public/app.js`).
+
+**Record the result** the same way as the Walmart run.
 
 ## Limits
 
