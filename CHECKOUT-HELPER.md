@@ -1,5 +1,10 @@
 # Checkout helper (ordering Phase 2)
 
+> **Not in use since 23 Dec 2026.** The Orders section, including **Copy checkout request**,
+> was taken off the page at the user's request (pull request #19). Saved orders and the
+> server's order functions are kept, so it can be brought back. This guide and its dry run
+> checklists are kept for reference; the dry runs can't be done until it is.
+
 Claude in Chrome fills the cart for an **approved** order in your own Chrome, where you are
 already signed in to the store, and stops before payment. You review the cart and place the
 order yourself. The price check app never buys anything and never sees store logins or card
