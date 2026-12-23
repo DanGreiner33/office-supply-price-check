@@ -12,12 +12,12 @@
       domains: ['walmart.com'], search: q => 'https://www.walmart.com/search?q=' + q },
     { id: 'target', name: 'Target', lookup: true, membership: false, note: 'Shipping varies; check at checkout',
       domains: ['target.com'], search: q => 'https://www.target.com/s?searchTerm=' + q },
+    { id: 'quill', name: 'Quill', lookup: true, membership: false, note: 'Shipping varies; check at checkout',
+      domains: ['quill.com'], search: q => 'https://www.quill.com/search?keywords=' + q },
     { id: 'costco', name: 'Costco', lookup: false, membership: true, note: 'Member price: enter manually',
       domains: ['costco.com'], search: q => 'https://www.costco.com/CatalogSearch?keyword=' + q },
     { id: 'sams', name: "Sam's Club", lookup: false, membership: true, note: 'Member price: enter manually',
       domains: ['samsclub.com'], search: q => 'https://www.samsclub.com/s/' + q },
-    { id: 'quill', name: 'Quill', lookup: true, membership: false, note: 'Shipping varies; check at checkout',
-      domains: ['quill.com'], search: q => 'https://www.quill.com/search?keywords=' + q },
   ];
   const FIELDS = ['price'];
 

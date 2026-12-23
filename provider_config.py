@@ -57,15 +57,15 @@ RETAILERS: tuple[Retailer, ...] = (
     Retailer("target", "Target", ("target.com",), ("target", "target.com"),
              "https://www.target.com/s?searchTerm={q}", True, False,
              "Shipping varies; check at checkout"),
+    Retailer("quill", "Quill", ("quill.com",), ("quill", "quill.com"),
+             "https://www.quill.com/search?keywords={q}", True, False,
+             "Shipping varies; check at checkout"),
     Retailer("costco", "Costco", ("costco.com",), ("costco", "costco.com"),
              "https://www.costco.com/CatalogSearch?keyword={q}", False, True,
              "Member price: enter manually"),
     Retailer("sams", "Sam's Club", ("samsclub.com",), ("sam's club", "sams club", "samsclub.com"),
              "https://www.samsclub.com/s/{q}", False, True,
              "Member price: enter manually"),
-    Retailer("quill", "Quill", ("quill.com",), ("quill", "quill.com"),
-             "https://www.quill.com/search?keywords={q}", True, False,
-             "Shipping varies; check at checkout"),
 )
 
 RETAILERS_BY_ID = {r.id: r for r in RETAILERS}

@@ -61,7 +61,7 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(st, 200)
             self.assertTrue(j["lookup_available"])
             self.assertNotIn(FAKE_KEY.encode(), raw)
-            self.assertEqual([r["id"] for r in j["retailers"]], ["walmart", "target", "costco", "sams", "quill"])
+            self.assertEqual([r["id"] for r in j["retailers"]], ["walmart", "target", "quill", "costco", "sams"])
 
 
 class LookupApiTests(unittest.TestCase):
