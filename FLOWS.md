@@ -85,6 +85,9 @@ price.
 
 ## Orders (requests and approvals)
 
+**Not on the page since 23 Dec 2026** (pull request #19). The server endpoints and saved orders
+below are unchanged, so the section can be restored; the page steps describe how it worked.
+
 Nothing is bought by the app. It keeps a shared list of order requests; people place the
 orders on the stores' own sites.
 
@@ -108,6 +111,8 @@ orders on the stores' own sites.
 overwritten.
 
 ## Checkout help (ordering Phase 2)
+
+**Not on the page since 23 Dec 2026**, removed with the Orders section (pull request #19).
 
 An approved order has **Copy checkout request**. It copies plain text: order number, approver,
 store and its domain, item, quantity, approved total, a ceiling 10% above it (checked against the full total, including shipping and tax), the steps (fill

@@ -1,8 +1,8 @@
 # Railway readiness
 
-Status: **production runs the new app with live lookup, shared member prices, order
-requests (limits $250 per order, $1,000 a month) and checkout requests for Claude in Chrome.
-Staging is live with lookup off.**
+Status: **production runs the new app with live lookup and shared member prices. The Orders
+section and checkout requests were taken off the page on 23 Dec 2026; saved orders and the
+order limits ($250 per order, $1,000 a month) are kept. Staging is live with lookup off.**
 
 - **Production:** Railway project "Office Supply Price Check", deploys `main`, at
   https://office-supply-price-check-production.up.railway.app. The new app went live on
@@ -131,6 +131,18 @@ app pauses lookups (fail closed); the search links still work.
   the choice to leave tax out, the user decided to keep tax in the ceiling (23 Dec 2026).
 - Neither dry run has been done yet. They need the user's own computer and Chrome.
 
+## Orders section removed (23 Dec 2026)
+
+- At the user's request the page no longer shows the Orders section: the order list, "Your
+  name", the monthly spend line, **Request order from …** and **Copy checkout request**.
+- Kept: the server's order endpoints, `orders.json` on the volume and the `ORDER_LIMIT_*`
+  variables, so it can be brought back by restoring the page code.
+- Checked: local browser shows the page ending at the lowest-price box and footer, no page
+  errors; 102 tests pass; staging deploy of `b4699a6` succeeded. Pull request #19, merged by
+  Claude at the user's request; production deploy of `cb1c924` succeeded, `/healthz` 200.
+- `CHECKOUT-HELPER.md`, `QUILL-QUESTIONS.md`, `FLOWS.md` and `README.md` are marked as not in use
+  or on hold.
+
 ## Store order (23 Dec 2026)
 
 - At the user's request the table now lists Walmart, Target, Quill, Costco, Sam's Club (Quill
@@ -193,13 +205,11 @@ Rollback: Railway Rollback to an earlier deployment (fast), or revert the merge 
 2. Try changes on staging (turn its lookup on only while testing) before merging to `main`.
 3. Costco and Sam's Club prices are typed by hand and shared; smarter item matching (different
    wording for the same item) is not built.
-4. Do the Claude in Chrome dry runs (Walmart, Quill or both), following the checklists in
-   `CHECKOUT-HELPER.md`, and tighten the rules from what they show.
-5. Ordering agent Phase 3: send `QUILL-QUESTIONS.md` to Quill's business team and decide from
-   their answers. Nothing is built until then.
+4. Ordering (on hold): the Orders section is off the page, so the Claude in Chrome dry runs
+   and Phase 3 (`QUILL-QUESTIONS.md`) wait until the user decides to bring it back.
 
 ## Not built (by decision)
 
 - SSO. Both sites use a shared password.
 - Real Costco or Sam's Club member login. These rows stay manual.
-- Automatic ordering. The app records order requests and approvals; people place orders.
+- Automatic ordering. People place orders on the stores' own sites.

@@ -1,5 +1,9 @@
 # Questions for Quill's business team (ordering Phase 3)
 
+> **On hold since 23 Dec 2026.** The Orders section was taken off the page (pull request #19),
+> and Phase 3 builds on it. Kept for reference; the message describes approving orders in our
+> own tool, so update it before sending if Orders stays off.
+
 Phase 3 of the ordering agent would send approved orders straight to a store through a
 business account connection. Public research (22 Dec 2026) found no documentation that
 Quill, Walmart, Target, Costco or Sam's Club offers such a connection, so these questions go
