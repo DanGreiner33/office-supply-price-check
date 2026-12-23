@@ -131,6 +131,15 @@ app pauses lookups (fail closed); the search links still work.
   the choice to leave tax out, the user decided to keep tax in the ceiling (23 Dec 2026).
 - Neither dry run has been done yet. They need the user's own computer and Chrome.
 
+## Store order (23 Dec 2026)
+
+- At the user's request the table now lists Walmart, Target, Quill, Costco, Sam's Club (Quill
+  moved up under Target), in the page and the server's store list. The lookup fallback order
+  (Quill, Target, Walmart) is unchanged.
+- Checked: local browser shows the new order with no page errors; 102 tests pass; staging
+  deploy of `d3cd6c5` succeeded. Pull request #17, merged by Claude at the user's request;
+  production deploy of `bae2727` succeeded, `/healthz` 200.
+
 ## Ordering Phase 3 research (22 Dec 2026)
 
 - Phase 3 would send approved orders straight to a store through a business-account connection
