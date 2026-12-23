@@ -36,7 +36,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg.CREDITS_PER_SEARCH, 2)
 
     def test_retailers(self):
-        self.assertEqual([r.id for r in cfg.RETAILERS], ["walmart", "target", "costco", "sams", "quill"])
+        self.assertEqual([r.id for r in cfg.RETAILERS], ["walmart", "target", "quill", "costco", "sams"])
         self.assertNotIn("amazon", cfg.RETAILERS_BY_ID)
         self.assertEqual(cfg.FALLBACK_ORDER, ("quill", "target", "walmart"))
         self.assertEqual(set(cfg.LOOKUP_RETAILER_IDS), {"walmart", "target", "quill"})
