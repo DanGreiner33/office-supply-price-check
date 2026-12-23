@@ -126,7 +126,9 @@ app pauses lookups (fail closed); the search links still work.
   account price that differs from the typed one.
 - The 10% ceiling now checks the full total, including shipping and tax, at the user's
   request (22 Dec 2026). Because the approved total is item price only, sales tax alone can use
-  most of the 10%, so stops on taxed orders are expected.
+  most of the 10%, so stops on taxed orders are expected. Pull request #15, merged by Claude at
+  the user's request; production deploy of `8412988` succeeded, `/healthz` 200. When offered
+  the choice to leave tax out, the user decided to keep tax in the ceiling (23 Dec 2026).
 - Neither dry run has been done yet. They need the user's own computer and Chrome.
 
 ## Ordering Phase 3 research (22 Dec 2026)
