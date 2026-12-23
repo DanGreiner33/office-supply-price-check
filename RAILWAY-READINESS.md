@@ -141,7 +141,8 @@ app pauses lookups (fail closed); the search links still work.
   errors; 102 tests pass; staging deploy of `b4699a6` succeeded. Pull request #19, merged by
   Claude at the user's request; production deploy of `cb1c924` succeeded, `/healthz` 200.
 - `CHECKOUT-HELPER.md`, `QUILL-QUESTIONS.md`, `FLOWS.md` and `README.md` are marked as not in use
-  or on hold.
+  or on hold (pull request #20, merged by Claude at the user's request; production deploy of
+  `7c4d7d1` succeeded, `/healthz` 200).
 
 ## Store order (23 Dec 2026)
 
